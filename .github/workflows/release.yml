@@ -104,9 +104,12 @@ jobs:
       - name: Package (zip)
         if: runner.os == 'Windows'
         shell: pwsh
+        # -Exclude filters only the items of a path with a wildcard: hence publish/*. With no input,
+        # Compress-Archive writes nothing and does not fail, so the zip is checked.
         run: |
-          Get-ChildItem artifacts/publish -File -Exclude *.pdb |
+          Get-ChildItem artifacts/publish/* -File -Exclude *.pdb |
             Compress-Archive -DestinationPath "artifacts/$env:PACKAGE.zip"
+          if (-not (Test-Path "artifacts/$env:PACKAGE.zip")) { throw "artifacts/$env:PACKAGE.zip was not created." }
           "ARCHIVE=artifacts/$env:PACKAGE.zip" >> $env:GITHUB_ENV
 
       - name: Package (tar.gz, one folder)
