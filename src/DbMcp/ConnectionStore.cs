@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -15,7 +13,13 @@ internal sealed partial class ConnectionStore
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "DbMcp", "connections.json")) { }
 
-    internal ConnectionStore(string configPath) => ConfigPath = Path.GetFullPath(configPath);
+    internal ConnectionStore(string configPath)
+    {
+        ConfigPath = Path.GetFullPath(configPath);
+        protector = new ConnectionProtector(ConfigPath + ".key");
+    }
+
+    private readonly ConnectionProtector protector;
 
     public string ConfigPath { get; }
 
@@ -52,12 +56,9 @@ internal sealed partial class ConnectionStore
         var normalized = ConnectionFactory.Normalize(provider, connectionString);
         try
         {
-            var encrypted = ProtectedData.Protect(Encoding.UTF8.GetBytes(normalized), null,
-                DataProtectionScope.CurrentUser);
-            var profile = new ConnectionProfile(name, provider, Convert.ToBase64String(encrypted),
-                confirmReadOnlyAccount);
-
+            // Under the lock: on Linux the first save creates the key, and only one process may do it.
             await using var fileLock = await LockAsync(cancellationToken);
+            var profile = new ConnectionProfile(name, provider, protector.Protect(normalized), confirmReadOnlyAccount);
             var profiles = await LoadAsync(cancellationToken);
             if (!overwrite && profiles.Any(p => p.Name == name))
                 throw new UserFacingException("Connection already exists. Set overwrite=true to replace it.");
@@ -86,13 +87,11 @@ internal sealed partial class ConnectionStore
         }
     }
 
-    public static string Unprotect(ConnectionProfile profile)
+    public string Unprotect(ConnectionProfile profile)
     {
         try
         {
-            var bytes = ProtectedData.Unprotect(Convert.FromBase64String(profile.ProtectedConnectionString),
-                null, DataProtectionScope.CurrentUser);
-            return Encoding.UTF8.GetString(bytes);
+            return protector.Unprotect(profile.ProtectedConnectionString);
         }
         catch (Exception exception) when (ConfigurationException.IsCause(exception))
         {
@@ -127,8 +126,7 @@ internal sealed partial class ConnectionStore
         var temporaryPath = ConfigPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            await using (var stream = new FileStream(temporaryPath, FileMode.CreateNew,
-                FileAccess.Write, FileShare.None))
+            await using (var stream = new FileStream(temporaryPath, PrivateFiles.Create(FileMode.CreateNew)))
             {
                 await JsonSerializer.SerializeAsync(stream, profiles, DbMcpJsonContext.Default.ConnectionProfileArray, cancellationToken);
                 await stream.FlushAsync(cancellationToken);
@@ -144,7 +142,7 @@ internal sealed partial class ConnectionStore
 
     private async Task<FileStream> LockAsync(CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
+        PrivateFiles.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         while (true)
@@ -152,10 +150,9 @@ internal sealed partial class ConnectionStore
             timeout.Token.ThrowIfCancellationRequested();
             try
             {
-                return new FileStream(ConfigPath + ".lock", FileMode.OpenOrCreate,
-                    FileAccess.Write, FileShare.None);
+                return new FileStream(ConfigPath + ".lock", PrivateFiles.Create(FileMode.OpenOrCreate));
             }
-            catch (IOException exception) when ((exception.HResult & 0xFFFF) is 32 or 33)
+            catch (IOException exception) when (PrivateFiles.IsLockedByAnotherProcess(exception))
             {
                 await Task.Delay(50, timeout.Token);
             }

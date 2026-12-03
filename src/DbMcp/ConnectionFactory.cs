@@ -49,9 +49,9 @@ internal static class ConnectionFactory
         }
     }
 
-    public static DbConnection Create(ConnectionProfile profile)
+    public static DbConnection Create(ConnectionProfile profile, string savedConnectionString)
     {
-        var connectionString = Normalize(profile.Provider, ConnectionStore.Unprotect(profile));
+        var connectionString = Normalize(profile.Provider, savedConnectionString);
         return profile.Provider switch
         {
             "sqlserver" => new SqlConnection(connectionString),

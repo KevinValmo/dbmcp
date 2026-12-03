@@ -17,7 +17,7 @@ internal sealed class DatabaseTools(
     ConnectionStore store, QueryService queries, ILogger<DatabaseTools> logger)
 {
     [McpServerTool(Name = "configure_connection", Destructive = true, ReadOnly = false)]
-    [Description("Save a named database connection locally, encrypted for this Windows user. " +
+    [Description("Save a named database connection locally, encrypted for the current user. " +
         "Only call at the user's explicit request. Secrets supplied as MCP arguments may enter client/model history. " +
         "Does not test connectivity. Never echo the connection string.")]
     public Task<CallToolResult> ConfigureConnection(
@@ -117,7 +117,7 @@ internal sealed class DatabaseTools(
             logger.LogWarning("Tool {Operation}: configuration error {ErrorType}, code {Code}",
                 operation, cause.GetType().Name, cause.HResult);
             return Error("Cannot read, decrypt or save configuration. Check file permissions, JSON validity " +
-                "and that credentials were saved by the same Windows user on this machine. Existing configuration was not reset.");
+                "and that credentials were saved by the same user on this machine. Existing configuration was not reset.");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

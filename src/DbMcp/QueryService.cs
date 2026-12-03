@@ -28,7 +28,7 @@ internal sealed class QueryService(ConnectionStore store)
             throw new UserFacingException("maxRows must be between 1 and 1000.");
         var boundParameters = new QueryParameters(parameters);
         var profile = await store.GetAsync(name, cancellationToken);
-        await using var connection = ConnectionFactory.Create(profile);
+        await using var connection = ConnectionFactory.Create(profile, store.Unprotect(profile));
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         var token = timeout.Token;

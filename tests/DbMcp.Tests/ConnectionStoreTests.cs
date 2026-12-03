@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using System.Text.Json;
 using Xunit;
 
@@ -24,16 +25,18 @@ public sealed class ConnectionStoreTests : IDisposable
         Assert.DoesNotContain("sample-secret", saved);
         Assert.DoesNotContain(connectionString, saved);
         var profile = await store.GetAsync("db", CancellationToken.None);
-        Assert.Contains("sample-secret", ConnectionStore.Unprotect(profile));
+        Assert.Contains("sample-secret", store.Unprotect(profile));
     }
 
     [Fact]
-    public async Task SaveAsync_ConcurrentStores_PreserveAllProfiles()
+    public async Task SaveAsync_ConcurrentStores_PreserveAllProfilesUnderOneKey()
     {
         await Task.WhenAll(Enumerable.Range(0, 8).Select(index =>
             new ConnectionStore(store.ConfigPath).SaveAsync($"db{index}", "postgresql",
                 "Host=localhost;Database=test", true, false, CancellationToken.None)));
-        Assert.Equal(8, (await store.ListAsync(CancellationToken.None)).Length);
+        var profiles = await store.ListAsync(CancellationToken.None);
+        Assert.Equal(8, profiles.Length);
+        Assert.All(profiles, profile => Assert.Contains("Database=test", store.Unprotect(profile)));
     }
 
     [Fact]
@@ -51,7 +54,38 @@ public sealed class ConnectionStoreTests : IDisposable
     [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")]
     public void Unprotect_DamagedCiphertext_ThrowsConfigurationException(string protectedConnectionString) =>
         Assert.Throws<ConfigurationException>(() =>
-            ConnectionStore.Unprotect(new ConnectionProfile("db", "sqlite", protectedConnectionString, false)));
+            store.Unprotect(new ConnectionProfile("db", "sqlite", protectedConnectionString, false)));
+
+    [UnixFact, UnsupportedOSPlatform("windows")]
+    public async Task SaveAsync_OnUnix_KeepsKeyAndConfigurationPrivateToTheUser()
+    {
+        await store.SaveAsync("db", "postgresql", "Host=localhost;Password=sample-secret", true, false, CancellationToken.None);
+        const UnixFileMode userReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        Assert.Equal(userReadWrite, File.GetUnixFileMode(store.ConfigPath + ".key"));
+        Assert.Equal(userReadWrite, File.GetUnixFileMode(store.ConfigPath));
+        Assert.Equal(userReadWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(directory));
+        Assert.Equal(32, (await File.ReadAllBytesAsync(store.ConfigPath + ".key")).Length);
+    }
+
+    [UnixFact, UnsupportedOSPlatform("windows")]
+    public async Task Unprotect_OnUnix_KeyReadableByOthers_ThrowsConfigurationException()
+    {
+        await store.SaveAsync("db", "postgresql", "Host=localhost;Password=sample-secret", true, false, CancellationToken.None);
+        var profile = await store.GetAsync("db", CancellationToken.None);
+        File.SetUnixFileMode(store.ConfigPath + ".key",
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        var exception = Assert.Throws<ConfigurationException>(() => store.Unprotect(profile));
+        Assert.IsType<UnauthorizedAccessException>(exception.InnerException);
+    }
+
+    [UnixFact, UnsupportedOSPlatform("windows")]
+    public async Task Unprotect_OnUnix_WithoutKey_ThrowsConfigurationException()
+    {
+        await store.SaveAsync("db", "postgresql", "Host=localhost;Password=sample-secret", true, false, CancellationToken.None);
+        var profile = await store.GetAsync("db", CancellationToken.None);
+        File.Delete(store.ConfigPath + ".key");
+        Assert.Throws<ConfigurationException>(() => store.Unprotect(profile));
+    }
 
     [Theory]
     [InlineData("sqlserver", "Server=localhost;Connect Timeout=soon")]
