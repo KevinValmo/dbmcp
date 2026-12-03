@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>dbmcp — social image</title>
+<!--
+  The image social networks show when the site is shared: 1200 x 630, site/og-image.png. To make it again with
+  Chrome (or Edge, same options), with absolute paths, as headless Chrome does not read relative ones as files:
+  chrome --headless --hide-scrollbars --virtual-time-budget=3000 --window-size=1200,630
+         --screenshot=<repository>/site/og-image.png file:///<repository>/tools/og-image/og-image.html
+  It names no version, so it stays true from one release to the next.
+-->
+<style>
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../site/fonts/dm-sans-latin.woff2") format("woff2");
+  font-weight: 400 700;
+}
+
+@font-face {
+  font-family: "DM Mono";
+  src: url("../../site/fonts/dm-mono-400-latin.woff2") format("woff2");
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "DM Mono";
+  src: url("../../site/fonts/dm-mono-500-latin.woff2") format("woff2");
+  font-weight: 500;
+}
+
+html, body {
+  margin: 0;
+  width: 1200px;
+  height: 630px;
+  overflow: hidden;
+  background: #f4f4f7;
+  color: #17181c;
+  font-family: "DM Sans", sans-serif;
+}
+
+.card {
+  box-sizing: border-box;
+  width: 1200px;
+  height: 630px;
+  padding: 60px 72px 56px;
+  display: flex;
+  flex-direction: column;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-family: "DM Mono", monospace;
+  font-weight: 500;
+  font-size: 32px;
+}
+
+.pill {
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e2e3ea;
+  font-size: 22px;
+  color: #4a4e5a;
+}
+
+h1 {
+  margin: 48px 0 0;
+  max-width: 20ch;
+  font-weight: 600;
+  font-size: 66px;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.call {
+  margin-top: 40px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  align-self: flex-start;
+  padding: 14px 22px;
+  border: 1px solid #e2e3ea;
+  border-radius: 14px;
+  background: #ffffff;
+  font-size: 22px;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #5b4bdb;
+}
+
+.call code {
+  font-family: "DM Mono", monospace;
+  font-variant-ligatures: none;
+}
+
+.k {
+  color: #5b4bdb;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.bottom {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  font-size: 22px;
+  color: #5e6270;
+}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top">
+    <span class="brand"><svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#5B4BDB"/><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><ellipse cx="16" cy="10" rx="8" ry="3.5"/><path d="M8 10v12c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V10M8 16c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5"/></g></svg>dbmcp</span>
+    <span class="pill">MCP server for Windows and Linux</span>
+  </div>
+  <h1>Give your AI agent <span class="nowrap">read-only</span> access to your databases.</h1>
+  <div class="call">
+    <span class="dot"></span><strong>query</strong>
+    <code><span class="k">SELECT</span> id, email, total <span class="k">FROM</span> orders <span class="k">WHERE</span> total &gt; @min</code>
+  </div>
+  <div class="bottom">
+    <span>SQL Server · PostgreSQL · SQLite · Oracle</span>
+    <span>Native executable · MIT</span>
+  </div>
+</div>
+</body>
+</html>

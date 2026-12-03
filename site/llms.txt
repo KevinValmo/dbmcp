@@ -1,0 +1,44 @@
+# dbmcp
+
+> A local stdio MCP server that gives an AI agent read-only access to SQL Server, PostgreSQL, SQLite and Oracle databases. It saves named connections with the connection string encrypted for the current user (DPAPI on Windows, AES-GCM with a key file only the user can read on Linux) and runs one parameterized SELECT or WITH per query, in a read-only transaction that is always rolled back. A Native AOT executable for Windows x64 and Linux x64, no .NET runtime to install; written in C# 15 on .NET 11, MIT license. Latest release: @@VERSION@@.
+
+Downloads of the latest release (@@VERSION@@):
+
+- [Windows x64](@@WIN_URL@@): @@WIN_FILE@@, SHA-256 @@WIN_SHA256@@
+- [Linux x64](@@LINUX_URL@@): @@LINUX_FILE@@, glibc 2.35 or later, SHA-256 @@LINUX_SHA256@@
+
+MCP configuration for VS Code (`.vscode/mcp.json`):
+
+```json
+{
+  "servers": {
+    "dbmcp": {
+      "type": "stdio",
+      "command": "C:\\Tools\\dbmcp\\DbMcp.exe"
+    }
+  }
+}
+```
+
+Things to know when using it:
+
+- Tools: `configure_connection`, `list_connections`, `test_connection`, `query`, `remove_connection`. Only `query` reads data.
+- Providers: `sqlserver`, `postgresql`, `sqlite`, `oracle`. SQLite needs the absolute path of an existing file; the other three need `"confirmReadOnlyAccount": true`, the user's confirmation that the account can only read.
+- Parameters are `@name` on SQL Server, PostgreSQL and SQLite and `:name` on Oracle; the keys of `parameters` leave out the prefix.
+- `query` returns CSV by default, JSON with `"format": "json"`; 100 rows by default, at most 1,000, and `truncated: true` when there are more.
+- The SQL filter is not a security boundary: use accounts that can only read. SQL Server's `ApplicationIntent=ReadOnly` is a routing hint, not a permission.
+- Connection strings typed in a chat stay in its history: prefer integrated authentication.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/KevinValmo/dbmcp/main/README.md): the whole documentation, as Markdown
+- [MCP tools](https://github.com/KevinValmo/dbmcp#mcp-tools): the five tools, connection strings for each provider, parameters
+- [Response format](https://github.com/KevinValmo/dbmcp#response-format): CSV and JSON, types, limits on values
+- [Configuration file and credentials](https://github.com/KevinValmo/dbmcp#configuration-file-and-credentials): where connections are saved and how they are encrypted
+- [Read-only enforcement and limits](https://github.com/KevinValmo/dbmcp#read-only-enforcement-and-limits): what is refused, and why the account must be read-only
+
+## Optional
+
+- [Releases](https://github.com/KevinValmo/dbmcp/releases): every version, with its packages and SHA256SUMS
+- [Source code](https://github.com/KevinValmo/dbmcp): MIT license, by [Kevin Valmorbida](https://kevinvalmo.github.io/)
+- [Function Injection](https://kevinvalmo.github.io/function-injection/): a .NET library by the same author

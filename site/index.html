@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dbmcp — read-only access to your databases for AI agents, over MCP</title>
+  <meta name="description" content="A local MCP server for Windows and Linux that gives an AI agent read-only access to SQL Server, PostgreSQL, SQLite and Oracle. Connection strings encrypted, every query rolled back. A native executable, MIT license.">
+  <meta name="author" content="Kevin Valmorbida">
+  <link rel="canonical" href="https://kevinvalmo.github.io/dbmcp/">
+
+  <!-- The card social networks show when the page is shared: Open Graph (LinkedIn, Facebook, Slack,
+       WhatsApp, Discord…) and X. The image is made from tools/og-image/og-image.html. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="dbmcp">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="dbmcp — read-only access to your databases for AI agents">
+  <meta property="og:description" content="A local MCP server for Windows and Linux: SQL Server, PostgreSQL, SQLite and Oracle, connection strings encrypted, every query rolled back.">
+  <meta property="og:url" content="https://kevinvalmo.github.io/dbmcp/">
+  <meta property="og:image" content="https://kevinvalmo.github.io/dbmcp/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="dbmcp, MCP server for Windows and Linux: give your AI agent read-only access to your databases.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="dbmcp — read-only access to your databases for AI agents">
+  <meta name="twitter:description" content="A local MCP server for Windows and Linux: SQL Server, PostgreSQL, SQLite and Oracle, connection strings encrypted, every query rolled back.">
+  <meta name="twitter:image" content="https://kevinvalmo.github.io/dbmcp/og-image.png">
+  <meta name="twitter:image:alt" content="dbmcp, MCP server for Windows and Linux: give your AI agent read-only access to your databases.">
+
+  <meta name="theme-color" content="#F4F4F7">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/dm-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- For search engines and AI assistants: what dbmcp is and who wrote it. Data, nothing runs.
+       The author is the same Person as on kevinvalmo.github.io. The @@…@@ values are the latest release,
+       written in by .github/scripts/site_release.py when the site is published. -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://kevinvalmo.github.io/dbmcp/#app",
+          "name": "dbmcp",
+          "description": "A local stdio MCP server that gives an AI agent read-only access to SQL Server, PostgreSQL, SQLite and Oracle databases: connection strings encrypted for the user, one SELECT per query in a transaction that is always rolled back.",
+          "url": "https://kevinvalmo.github.io/dbmcp/",
+          "applicationCategory": "DeveloperApplication",
+          "operatingSystem": ["Windows", "Linux"],
+          "softwareVersion": "@@VERSION@@",
+          "downloadUrl": ["@@WIN_URL@@", "@@LINUX_URL@@"],
+          "license": "https://opensource.org/license/mit",
+          "isAccessibleForFree": true,
+          "keywords": ["MCP", "Model Context Protocol", "MCP server", "SQL Server", "PostgreSQL", "SQLite", "Oracle", "read-only", "AI agent", ".NET", "Native AOT"],
+          "sameAs": ["https://github.com/KevinValmo/dbmcp"],
+          "author": { "@id": "https://kevinvalmo.github.io/#person" }
+        },
+        {
+          "@type": "SoftwareSourceCode",
+          "@id": "https://kevinvalmo.github.io/dbmcp/#source",
+          "name": "dbmcp",
+          "codeRepository": "https://github.com/KevinValmo/dbmcp",
+          "programmingLanguage": { "@type": "ComputerLanguage", "name": "C#" },
+          "runtimePlatform": ".NET 11",
+          "license": "https://opensource.org/license/mit",
+          "targetProduct": { "@id": "https://kevinvalmo.github.io/dbmcp/#app" },
+          "author": { "@id": "https://kevinvalmo.github.io/#person" }
+        },
+        {
+          "@type": "Person",
+          "@id": "https://kevinvalmo.github.io/#person",
+          "name": "Kevin Valmorbida",
+          "url": "https://kevinvalmo.github.io/",
+          "sameAs": [
+            "https://www.linkedin.com/in/kevinvalmorbida/",
+            "https://github.com/KevinValmo"
+          ]
+        }
+      ]
+    }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header container">
+    <a class="brand" href="./"><svg class="brand-mark" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7"/><g><ellipse cx="16" cy="10" rx="8" ry="3.5"/><path d="M8 10v12c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V10M8 16c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5"/></g></svg>dbmcp</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#databases">Databases</a>
+      <a href="#tools">Tools</a>
+      <a href="#how">How it works</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/KevinValmo/dbmcp#readme">Docs</a>
+      <a class="nav-pill" href="https://github.com/KevinValmo/dbmcp">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero container" aria-labelledby="title">
+      <p class="pill">MCP server for Windows and Linux · v@@VERSION@@</p>
+      <h1 id="title">Give your AI agent <span class="nowrap">read-only</span> access to your databases.</h1>
+      <p class="lead">SQL Server, PostgreSQL, SQLite and Oracle. dbmcp runs on your computer, keeps connection strings encrypted and rolls back every query.</p>
+      <div class="actions">
+        <a class="button button-primary" href="#download">Download <span>Windows · Linux</span></a>
+        <a class="button button-secondary" href="https://github.com/KevinValmo/dbmcp#readme">Read the docs</a>
+      </div>
+      <p class="hero-meta">A native executable, no .NET runtime · MIT License · by <a href="https://kevinvalmo.github.io/">Kevin Valmorbida</a></p>
+    </section>
+
+    <section class="container conversation-wrap" aria-label="Example conversation">
+      <div class="conversation">
+        <p class="message-user">Which orders have a total over 10? Just the first few.</p>
+        <div class="message-agent">
+          <div class="tool-call">
+            <span class="tool-dot" aria-hidden="true"></span>
+            <span class="tool-server">dbmcp</span><span class="tool-verb">called</span><code>query</code>
+            <span class="tool-args">shop · maxRows 3</span>
+          </div>
+          <pre class="sql" tabindex="0"><code><span class="k">SELECT</span> id, email, total <span class="k">FROM</span> orders <span class="k">WHERE</span> total &gt; @min <span class="k">ORDER BY</span> id</code></pre>
+          <div class="result">
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Query result">
+              <table class="result-table">
+                <thead>
+                  <tr><th scope="col" class="number">id</th><th scope="col">email</th><th scope="col" class="number">total</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="number">1001</td><td>ada@example.test</td><td class="number">42.50</td></tr>
+                  <tr><td class="number">1002</td><td>lin@example.test</td><td class="number">18.00</td></tr>
+                  <tr><td class="number">1003</td><td>sam@example.test</td><td class="number">63.20</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="result-foot">
+              <span>3 rows</span>
+              <span class="badge-truncated">truncated: true</span>
+            </div>
+          </div>
+          <p class="message-text">These three orders have a total over 10. There are more: I can raise maxRows, up to 1,000 rows.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="databases" aria-labelledby="databases-title">
+      <h2 id="databases-title">Four databases, each kept read-only</h2>
+      <p class="section-intro">dbmcp uses the read-only mode each database offers, and rolls back every query on top of it.</p>
+      <div class="panel">
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="databases-title">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col" class="col-database">Database</th>
+                <th scope="col">Read-only mode</th>
+                <th scope="col" class="col-tested">Tested with</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">SQL Server</th>
+                <td><code class="chip">ApplicationIntent=ReadOnly</code><p class="cell-note">A routing hint, not a permission: use a read-only login.</p></td>
+                <td class="muted">SQL Server 2025</td>
+              </tr>
+              <tr>
+                <th scope="row">PostgreSQL</th>
+                <td><code class="chip">SET TRANSACTION READ ONLY</code></td>
+                <td class="muted">PostgreSQL 18, over TLS</td>
+              </tr>
+              <tr>
+                <th scope="row">Oracle</th>
+                <td><code class="chip">SET TRANSACTION READ ONLY</code></td>
+                <td class="muted">Oracle Database Free 23.26</td>
+              </tr>
+              <tr>
+                <th scope="row">SQLite</th>
+                <td><code class="chip">Mode=ReadOnly · query_only=ON</code></td>
+                <td class="muted">Any existing database file</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="tools" aria-labelledby="tools-title">
+      <h2 id="tools-title">Five tools for the agent</h2>
+      <p class="section-intro">Only query reads data. The others manage the saved connections.</p>
+      <div class="panel">
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="tools-title">
+          <table class="data-table tools-table">
+            <thead>
+              <tr>
+                <th scope="col" class="col-tool">Tool</th>
+                <th scope="col">What it does</th>
+                <th scope="col" class="col-access">Database access</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">query</th>
+                <td>Runs one parameterized SELECT or WITH and returns the rows as CSV or JSON.</td>
+                <td><span class="access access-read">Reads data</span></td>
+              </tr>
+              <tr>
+                <th scope="row">test_connection</th>
+                <td>Opens a connection and runs a minimal SELECT, to check the profile works.</td>
+                <td><span class="access">Connects</span></td>
+              </tr>
+              <tr>
+                <th scope="row">configure_connection</th>
+                <td>Saves a named connection without opening it.</td>
+                <td><span class="access">None</span></td>
+              </tr>
+              <tr>
+                <th scope="row">list_connections</th>
+                <td>Lists names and providers, never connection strings.</td>
+                <td><span class="access">None</span></td>
+              </tr>
+              <tr>
+                <th scope="row">remove_connection</th>
+                <td>Removes a saved profile, not the database.</td>
+                <td><span class="access">None</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="how" aria-labelledby="how-title">
+      <h2 id="how-title">Running in three steps</h2>
+      <ol class="steps">
+        <li class="card">
+          <h3>Download and unpack</h3>
+          <p>One folder: the dbmcp executable and the native libraries of its drivers. No .NET runtime to install.</p>
+        </li>
+        <li class="card">
+          <h3>Add it to your MCP client</h3>
+          <p>In VS Code, one entry in .vscode/mcp.json:</p>
+<pre class="snippet" tabindex="0"><code>"dbmcp": {
+  "type": "stdio",
+  "command": "C:\\Tools\\dbmcp\\DbMcp.exe"
+}</code></pre>
+          <p class="small">On Linux, the path of DbMcp, such as /opt/dbmcp/DbMcp.</p>
+        </li>
+        <li class="card">
+          <h3>Save a connection</h3>
+          <p>The agent calls configure_connection, and the connection string is encrypted before it is saved: with DPAPI for your Windows user, on Linux with a key only your user can read.</p>
+          <p class="small">Prefer integrated authentication: what is typed in the chat stays in its history.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section container" id="download" aria-labelledby="download-title">
+      <div class="download">
+        <h2 id="download-title">dbmcp @@VERSION@@</h2>
+        <p class="download-meta">@@RELEASED@@ · <a href="@@RELEASE_URL@@">Release notes</a> · <a href="https://github.com/KevinValmo/dbmcp/releases">All releases</a></p>
+        <div class="packages">
+          <article class="package" aria-labelledby="windows-title">
+            <h3 id="windows-title">Windows <span>x64</span></h3>
+            <p class="package-file">@@WIN_FILE@@ · @@WIN_SIZE@@</p>
+            <p>Unzip it anywhere: DbMcp.exe, with the SQLite and SQL Server driver libraries next to it.</p>
+            <a class="button button-primary" href="@@WIN_URL@@">Download for Windows</a>
+            <p class="checksum"><span>SHA-256</span> <code>@@WIN_SHA256@@</code></p>
+          </article>
+          <article class="package" aria-labelledby="linux-title">
+            <h3 id="linux-title">Linux <span>x64</span></h3>
+            <p class="package-file">@@LINUX_FILE@@ · @@LINUX_SIZE@@</p>
+            <p>glibc 2.35 or later, as on Ubuntu 22.04 and Debian 12 and later, and ICU (libicu), which most systems have.</p>
+            <a class="button button-primary" href="@@LINUX_URL@@">Download for Linux</a>
+            <p class="checksum"><span>SHA-256</span> <code>@@LINUX_SHA256@@</code></p>
+          </article>
+        </div>
+        <p class="download-note">Built and tested by GitHub Actions on each system, from the tagged commit. The checksums are also in the SHA256SUMS file of the release.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <p>MIT License · © 2026 <a href="https://kevinvalmo.github.io/">Kevin Valmorbida</a></p>
+    <p class="links">
+      <a href="https://github.com/KevinValmo/dbmcp">GitHub</a>
+      <a href="https://github.com/KevinValmo/dbmcp#readme">Documentation</a>
+      <a href="https://github.com/KevinValmo/dbmcp/releases">Releases</a>
+    </p>
+    <p class="also">Also by the author: <a href="https://kevinvalmo.github.io/function-injection/">Function Injection</a>, every operation of a .NET application as a function.</p>
+  </footer>
+</body>
+</html>

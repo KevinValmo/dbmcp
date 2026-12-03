@@ -1,0 +1,764 @@
+/* dbmcp: the site. A light ground, DM Sans for text, DM Mono for the name, code and data, one violet accent;
+   white panels with ruled tables, and an example conversation with the agent. The fonts are served from
+   here, not from a font service. */
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("fonts/dm-sans-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DM Mono";
+  src: url("fonts/dm-mono-400-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DM Mono";
+  src: url("fonts/dm-mono-500-latin.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  --ground: #f4f4f7;
+  --surface: #ffffff;
+  --sunken: #f7f7fa;
+  --bubble: #edeef3;
+  --line: #e2e3ea;
+  --line-strong: #d5d7df;
+  --row: #edeef3;
+  --ink: #17181c;
+  --body: #4a4e5a;
+  --muted: #5e6270;
+  --accent: #5b4bdb;
+  --accent-hover: #4a3bc4;
+  --on-accent: #ffffff;
+  --warning-soft: #fde7c2;
+  --warning-ink: #7a4100;
+
+  --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --width: 1120px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+a {
+  color: var(--ink);
+}
+
+a:hover {
+  color: var(--body);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-variant-ligatures: none;
+}
+
+.container {
+  max-width: var(--width);
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -64px;
+  padding: 8px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 8px;
+  font-weight: 600;
+  z-index: 1;
+}
+
+.skip-link:focus {
+  top: 16px;
+}
+
+/* Header */
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 20px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 19px;
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--ink);
+}
+
+/* The mark of the favicon: a database, drawn in white on the accent. */
+.brand-mark {
+  flex: none;
+}
+
+.brand-mark rect {
+  fill: var(--accent);
+}
+
+.brand-mark g {
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  font-size: 15px;
+}
+
+.nav a {
+  color: var(--body);
+  text-decoration: none;
+}
+
+.nav a:hover {
+  color: var(--ink);
+}
+
+.nav .nav-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.nav .nav-pill:hover {
+  border-color: var(--body);
+}
+
+/* Hero */
+
+.hero {
+  max-width: 908px;
+  padding-block: 64px 40px;
+  text-align: center;
+}
+
+.pill {
+  display: inline-block;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--body);
+}
+
+.hero h1 {
+  margin: 24px 0 0;
+  font-weight: 600;
+  font-size: clamp(38px, 5.6vw, 62px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.lead {
+  margin: 22px auto 0;
+  max-width: 56ch;
+  font-size: 19px;
+  color: var(--body);
+}
+
+.actions {
+  margin-top: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 24px;
+  border-radius: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.button span {
+  font-weight: 400;
+}
+
+.button-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button-primary:hover {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.button-secondary {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+}
+
+.button-secondary:hover {
+  border-color: var(--body);
+  color: var(--ink);
+}
+
+.hero-meta {
+  margin: 24px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.hero-meta a {
+  color: var(--muted);
+}
+
+/* The example conversation */
+
+.conversation-wrap {
+  max-width: 928px;
+  padding-block: 24px 96px;
+}
+
+.conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 28px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+
+.message-user {
+  align-self: flex-end;
+  max-width: 75%;
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 18px 18px 4px 18px;
+  background: var(--bubble);
+}
+
+.message-agent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tool-call {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fafafc;
+  font-size: 14px;
+}
+
+.tool-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.tool-server {
+  font-weight: 600;
+}
+
+.tool-verb,
+.tool-args {
+  color: var(--muted);
+}
+
+.tool-args {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.sql {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--sunken);
+  white-space: pre-wrap;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.k {
+  color: var(--accent);
+}
+
+.result {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.result-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.result-table th {
+  padding: 8px 14px;
+  background: var(--sunken);
+  color: var(--body);
+  font-weight: 500;
+  text-align: left;
+}
+
+.result-table td {
+  padding: 8px 14px;
+  border-top: 1px solid var(--row);
+}
+
+.result-table .number {
+  text-align: right;
+}
+
+.result-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.badge-truncated {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+  font-family: var(--mono);
+  font-weight: 500;
+}
+
+.message-text {
+  margin: 0;
+  max-width: 62ch;
+}
+
+/* Sections */
+
+.section {
+  padding-bottom: 96px;
+}
+
+.section h2 {
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+  font-size: clamp(30px, 4vw, 38px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.section-intro {
+  margin: 10px auto 40px;
+  max-width: 60ch;
+  text-align: center;
+  color: var(--body);
+}
+
+/* Tables in a panel */
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+}
+
+.data-table thead th {
+  padding: 14px 24px;
+  background: var(--sunken);
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.data-table tbody th,
+.data-table td {
+  padding: 16px 24px;
+  border-top: 1px solid var(--row);
+  text-align: left;
+  vertical-align: top;
+}
+
+.data-table tbody th {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.col-database {
+  width: 22%;
+}
+
+.col-tested {
+  width: 30%;
+}
+
+.chip {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: var(--ground);
+  font-size: 14px;
+}
+
+.cell-note {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.tools-table tbody th {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.col-tool {
+  width: 28%;
+}
+
+.col-access {
+  width: 20%;
+}
+
+.access {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--ground);
+  color: var(--body);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.access-read {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Three steps */
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.card {
+  min-width: 0;
+  padding: 28px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.steps .card {
+  counter-increment: step;
+}
+
+.steps .card::before {
+  content: counter(step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.card h3 {
+  margin: 18px 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.card p {
+  margin: 0;
+  color: var(--body);
+}
+
+.snippet {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sunken);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.card .small {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Download */
+
+.download {
+  padding: 56px 32px;
+  border-radius: 24px;
+  background: var(--accent);
+  color: var(--on-accent);
+  text-align: center;
+}
+
+.download :focus-visible {
+  outline-color: var(--on-accent);
+}
+
+.download h2 {
+  font-size: clamp(30px, 4vw, 42px);
+}
+
+.download-meta {
+  margin: 10px 0 0;
+  font-size: 15px;
+}
+
+.download-meta a,
+.download-meta a:hover {
+  color: var(--on-accent);
+}
+
+.packages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 20px;
+  max-width: 920px;
+  margin: 36px auto 0;
+  text-align: left;
+}
+
+.package {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 28px;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.package h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.package h3 span {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.package p {
+  margin: 0;
+  color: var(--body);
+}
+
+.package .package-file {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.package .button {
+  margin-top: 4px;
+}
+
+.package .checksum {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--row);
+  width: 100%;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.checksum span {
+  display: block;
+  font-weight: 600;
+}
+
+.checksum code {
+  font-size: 12.5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.download-note {
+  max-width: 64ch;
+  margin: 28px auto 0;
+  font-size: 15px;
+}
+
+/* Footer */
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
+  padding-block: 24px 40px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+.site-footer a {
+  color: var(--muted);
+}
+
+.site-footer a:hover {
+  color: var(--ink);
+}
+
+.site-footer .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.site-footer .also {
+  flex-basis: 100%;
+}
+
+@media (max-width: 560px) {
+  .conversation {
+    padding: 18px;
+  }
+
+  .message-user {
+    max-width: 90%;
+  }
+
+  .tool-args {
+    margin-left: 0;
+  }
+
+  .download {
+    padding: 40px 16px;
+  }
+
+  .package {
+    padding: 22px;
+  }
+}
