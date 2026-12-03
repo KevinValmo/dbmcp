@@ -1,0 +1,4 @@
+# Line endings are stored as LF in the repository and converted to the platform's on checkout.
+* text=auto
+
+*.cs diff=csharp

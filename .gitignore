@@ -1,0 +1,13 @@
+# Build and publish output
+bin/
+obj/
+artifacts/
+
+# Test results
+TestResults/
+
+# IDE state (.vscode/ stays tracked: it holds the MCP configuration)
+.vs/
+.idea/
+*.user
+*.suo

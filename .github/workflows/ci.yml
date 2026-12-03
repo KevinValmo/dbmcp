@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the run in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-and-test:
+    # Windows only: connection strings are encrypted with DPAPI.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build DbMcp.slnx -c Release
+
+      - name: Test
+        run: dotnet test DbMcp.slnx -c Release --no-build
+
+      # Native AOT links with MSVC, which the Windows runner image includes.
+      - name: Publish (Native AOT)
+        run: dotnet publish src/DbMcp -c Release -r win-x64 -o artifacts/publish
+
+      - name: End-to-end tests on the published executable
+        env:
+          DBMCP_TEST_EXECUTABLE: ${{ github.workspace }}\artifacts\publish\DbMcp.exe
+        run: dotnet test tests/DbMcp.Tests -c Release --no-build --filter "FullyQualifiedName~McpIntegrationTests"

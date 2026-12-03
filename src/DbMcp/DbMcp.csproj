@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Version>3.0.0</Version>
+    <!-- Native AOT: publish a native executable (needs the MSVC build tools). It also runs the trimming,
+         AOT and single-file analyzers on our code during build, where warnings are errors. -->
+    <PublishAot>true</PublishAot>
+    <!-- The drivers' own warnings: one per package for SqlClient, ODP.NET and ConfigurationManager
+         (IL2104, IL3053) and ODP.NET's uses of Assembly.Location (IL3000). They concern features dbmcp
+         does not use; the README lists what was verified. They stay visible but do not fail the publish. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053;IL3000</WarningsNotAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Oracle.ManagedDataAccess.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DbMcp.Tests" />
+  </ItemGroup>
+</Project>

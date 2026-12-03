@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "dbmcp": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/artifacts/publish/DbMcp.exe"
+    }
+  }
+}
