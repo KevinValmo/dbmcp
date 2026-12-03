@@ -1,9 +1,14 @@
 name: CI
 
+# Every push to main and every pull request: build, tests, the Native AOT executable and the end-to-end tests
+# on it, on Windows and on Linux. A change to the site alone does not touch the server: pages.yml publishes it.
 on:
   push:
     branches: [main]
+    paths-ignore: ['site/**', 'tools/**', '.github/workflows/pages.yml', '.github/scripts/**']
   pull_request:
+    paths-ignore: ['site/**', 'tools/**', '.github/workflows/pages.yml', '.github/scripts/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,9 +24,21 @@ env:
 
 jobs:
   build-and-test:
-    # Windows only: connection strings are encrypted with DPAPI.
-    runs-on: windows-latest
-    timeout-minutes: 20
+    name: ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            executable: DbMcp.exe
+          # Ubuntu 22.04: the executable needs the glibc it was linked with (2.35) or a later one, so it also
+          # runs on the distributions released since.
+          - os: ubuntu-22.04
+            rid: linux-x64
+            executable: DbMcp
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -29,17 +46,21 @@ jobs:
         with:
           global-json-file: global.json
 
+      # Native AOT links with the platform's tools: MSVC is on the Windows image; Linux needs clang and zlib.
+      - name: Native AOT prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
       - name: Build
         run: dotnet build DbMcp.slnx -c Release
 
       - name: Test
         run: dotnet test DbMcp.slnx -c Release --no-build
 
-      # Native AOT links with MSVC, which the Windows runner image includes.
       - name: Publish (Native AOT)
-        run: dotnet publish src/DbMcp -c Release -r win-x64 -o artifacts/publish
+        run: dotnet publish src/DbMcp -c Release -r ${{ matrix.rid }} -o artifacts/publish
 
       - name: End-to-end tests on the published executable
         env:
-          DBMCP_TEST_EXECUTABLE: ${{ github.workspace }}\artifacts\publish\DbMcp.exe
+          DBMCP_TEST_EXECUTABLE: ${{ github.workspace }}/artifacts/publish/${{ matrix.executable }}
         run: dotnet test tests/DbMcp.Tests -c Release --no-build --filter "FullyQualifiedName~McpIntegrationTests"

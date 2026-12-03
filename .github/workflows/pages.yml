@@ -1,0 +1,48 @@
+name: Pages
+
+# The site in site/ on GitHub Pages, with the latest release written into it: on every push to main that
+# changes the site, after every release (release.yml starts it) or by hand.
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml', '.github/scripts/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; the one in progress finishes.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+# Two jobs: deploy-pages may not find the artifact uploaded in its own job yet
+# (https://github.com/actions/deploy-pages/issues/451).
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/configure-pages@v6
+
+      - name: The latest release, into the pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/site_release.py site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: upload
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
