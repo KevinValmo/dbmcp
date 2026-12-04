@@ -11,7 +11,11 @@ internal static class ConnectionFactory
     public static bool IsProvider(string? provider) =>
         provider is "sqlserver" or "postgresql" or "sqlite" or "oracle";
 
-    public static string Normalize(string provider, string connectionString)
+    /// <param name="writable">
+    /// Only for execute: SQL Server without ApplicationIntent=ReadOnly, which can route to a read-only replica,
+    /// and the SQLite file opened for writing. It is still never created.
+    /// </param>
+    public static string Normalize(string provider, string connectionString, bool writable = false)
     {
         if (!IsProvider(provider))
             throw new UserFacingException("Provider must be sqlserver, postgresql, sqlite or oracle.");
@@ -23,7 +27,7 @@ internal static class ConnectionFactory
             {
                 "sqlserver" => new SqlConnectionStringBuilder(connectionString)
                 {
-                    ApplicationIntent = ApplicationIntent.ReadOnly,
+                    ApplicationIntent = writable ? ApplicationIntent.ReadWrite : ApplicationIntent.ReadOnly,
                     PersistSecurityInfo = false,
                     Enlist = false,
                     Pooling = false,
@@ -38,7 +42,7 @@ internal static class ConnectionFactory
                     PersistSecurityInfo = false
                 }.ConnectionString,
                 "oracle" => NormalizeOracle(connectionString),
-                _ => NormalizeSqlite(connectionString)
+                _ => NormalizeSqlite(connectionString, writable)
             };
         }
         // Unknown keywords throw ArgumentException; bad values throw FormatException (SqlClient, SQLite)
@@ -49,9 +53,9 @@ internal static class ConnectionFactory
         }
     }
 
-    public static DbConnection Create(ConnectionProfile profile, string savedConnectionString)
+    public static DbConnection Create(ConnectionProfile profile, string savedConnectionString, bool writable = false)
     {
-        var connectionString = Normalize(profile.Provider, savedConnectionString);
+        var connectionString = Normalize(profile.Provider, savedConnectionString, writable);
         return profile.Provider switch
         {
             "sqlserver" => new SqlConnection(connectionString),
@@ -62,13 +66,13 @@ internal static class ConnectionFactory
         };
     }
 
-    private static string NormalizeSqlite(string connectionString)
+    private static string NormalizeSqlite(string connectionString, bool writable)
     {
         var builder = new SqliteConnectionStringBuilder(connectionString);
         if (string.IsNullOrWhiteSpace(builder.DataSource) || !Path.IsPathFullyQualified(builder.DataSource) ||
             builder.DataSource.Contains("file:", StringComparison.OrdinalIgnoreCase))
             throw new UserFacingException("SQLite requires an absolute path to an existing database file, not a URI.");
-        builder.Mode = SqliteOpenMode.ReadOnly;
+        builder.Mode = writable ? SqliteOpenMode.ReadWrite : SqliteOpenMode.ReadOnly;
         builder.Cache = SqliteCacheMode.Private;
         builder.Pooling = false;
         builder.DefaultTimeout = 30;

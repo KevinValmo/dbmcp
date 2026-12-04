@@ -43,6 +43,7 @@ public sealed class McpIntegrationTests : IAsyncLifetime
         var tools = await client.ListToolsAsync();
         Assert.Contains(tools, tool => tool.Name == "configure_connection");
         Assert.Contains(tools, tool => tool.Name == "query");
+        Assert.True(Assert.Single(tools, tool => tool.Name == "execute").ProtocolTool.Annotations?.DestructiveHint);
         await ConfigureAsync();
         Success(await CallAsync("test_connection", new() { ["name"] = "local" }));
         var response = await CallAsync("query", new()
@@ -223,6 +224,98 @@ public sealed class McpIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ConfigureConnection_RemoteAccount_RequiresDeclaredPrivilegesAndWarnsForReadWrite()
+    {
+        Dictionary<string, object?> Arguments(string name, string? privileges) => new()
+        {
+            ["name"] = name, ["provider"] = "postgresql",
+            ["connectionString"] = "Host=localhost;Database=example;Username=app;Password=sample-secret",
+            ["accountPrivileges"] = privileges
+        };
+        var missing = await CallAsync("configure_connection", Arguments("app", null));
+        Assert.True(missing.IsError);
+        Assert.Contains("accountPrivileges", Assert.IsType<TextContentBlock>(Assert.Single(missing.Content)).Text);
+
+        var readWrite = Success(await CallAsync("configure_connection", Arguments("app", "read-write")));
+        Assert.Equal("read-write", readWrite.GetProperty("accountPrivileges").GetString());
+        Assert.Contains("can change data", readWrite.GetProperty("warning").GetString());
+        var readOnly = Success(await CallAsync("configure_connection", Arguments("reader", "read-only")));
+        Assert.False(readOnly.TryGetProperty("warning", out _));
+        await ConfigureAsync();
+
+        var connections = Success(await CallAsync("list_connections", new())).GetProperty("connections")
+            .EnumerateArray().ToDictionary(c => c.GetProperty("name").GetString()!);
+        Assert.Equal("read-write", connections["app"].GetProperty("accountPrivileges").GetString());
+        Assert.Equal("read-only", connections["reader"].GetProperty("accountPrivileges").GetString());
+        Assert.False(connections["local"].TryGetProperty("accountPrivileges", out _));
+        Assert.DoesNotContain("sample-secret", await File.ReadAllTextAsync(ConfigPath));
+    }
+
+    [Fact]
+    public async Task Execute_ConfirmedByTheUser_CommitsTheChange()
+    {
+        ElicitRequestParams? asked = null;
+        await ReconnectAsync((request, _) =>
+        {
+            asked = request;
+            return Answer("accept", true);
+        });
+        await ConfigureWritableAsync();
+        var result = Success(await CallAsync("execute", new()
+        {
+            ["name"] = "writable", ["sql"] = "UPDATE items SET name = @name WHERE id = @id",
+            ["parameters"] = JsonSerializer.SerializeToElement(new { id = 2, name = "changed" })
+        }));
+        Assert.True(result.GetProperty("committed").GetBoolean());
+        Assert.Equal(1, result.GetProperty("rowsAffected").GetInt32());
+        Assert.NotNull(asked);
+        Assert.Contains("UPDATE items SET name = @name WHERE id = @id", asked.Message);
+        Assert.Contains("1 row affected", asked.Message);
+        Assert.Contains("\"changed\"", asked.Message);
+        Assert.Equal(["first", "changed", "third"], await ReadNamesAsync());
+    }
+
+    [Theory]
+    [InlineData("decline", null)]
+    [InlineData("cancel", null)]
+    [InlineData("accept", false)]
+    public async Task Execute_NotConfirmedByTheUser_ChangesNothing(string action, bool? commit)
+    {
+        await ReconnectAsync((_, _) => Answer(action, commit));
+        await ConfigureWritableAsync();
+        var result = Success(await CallAsync("execute", new() { ["name"] = "writable", ["sql"] = "DELETE FROM items" }));
+        Assert.False(result.GetProperty("committed").GetBoolean());
+        Assert.Equal(3, result.GetProperty("rowsAffected").GetInt32());
+        Assert.Contains("nothing was changed", result.GetProperty("reason").GetString());
+        Assert.Equal(["first", "second", "third"], await ReadNamesAsync());
+    }
+
+    [Fact]
+    public async Task Execute_ClientWithoutElicitation_ChangesNothing()
+    {
+        await ConfigureWritableAsync();
+        var response = await CallAsync("execute", new() { ["name"] = "writable", ["sql"] = "DELETE FROM items" });
+        Assert.True(response.IsError);
+        Assert.Contains("does not support elicitation", Assert.IsType<TextContentBlock>(Assert.Single(response.Content)).Text);
+        Assert.Equal(["first", "second", "third"], await ReadNamesAsync());
+    }
+
+    [Fact]
+    public async Task Execute_ConnectionWithoutWrites_ChangesNothingAndQueryStaysReadOnly()
+    {
+        await ReconnectAsync((_, _) => Answer("accept", true));
+        await ConfigureAsync();
+        var response = await CallAsync("execute", new() { ["name"] = "local", ["sql"] = "DELETE FROM items" });
+        Assert.True(response.IsError);
+        Assert.Contains("does not allow writes", Assert.IsType<TextContentBlock>(Assert.Single(response.Content)).Text);
+
+        await ConfigureWritableAsync();
+        Assert.True((await CallAsync("query", new() { ["name"] = "writable", ["sql"] = "DELETE FROM items" })).IsError);
+        Assert.True((await CallAsync("execute", new() { ["name"] = "writable", ["sql"] = "DROP TABLE items" })).IsError);
+        Assert.Equal(["first", "second", "third"], await ReadNamesAsync());
+    }
+
+    [Fact]
     public async Task Query_SqliteReadWriteConnectionString_IsForcedReadOnlyAndNeverCreatesMissingFile()
     {
         var missingPath = Path.Combine(directory, "missing.db");
@@ -248,10 +341,44 @@ public sealed class McpIntegrationTests : IAsyncLifetime
         ["name"] = "local", ["provider"] = "sqlite", ["connectionString"] = ConnectionString
     }));
 
+    private async Task ConfigureWritableAsync() => Success(await CallAsync("configure_connection", new()
+    {
+        ["name"] = "writable", ["provider"] = "sqlite", ["connectionString"] = ConnectionString, ["allowWrites"] = true
+    }));
+
+    private static ValueTask<ElicitResult> Answer(string action, bool? commit) => ValueTask.FromResult(new ElicitResult
+    {
+        Action = action,
+        Content = commit is { } value
+            ? new Dictionary<string, JsonElement> { ["commit"] = JsonSerializer.SerializeToElement(value) }
+            : null
+    });
+
+    private async Task ReconnectAsync(Func<ElicitRequestParams?, CancellationToken, ValueTask<ElicitResult>> elicitation)
+    {
+        await client.DisposeAsync();
+        client = await ConnectAsync(elicitation);
+    }
+
+    private async Task<string[]> ReadNamesAsync()
+    {
+        var connectionString = new SqliteConnectionStringBuilder(ConnectionString) { Pooling = false }.ConnectionString;
+        await using var database = new SqliteConnection(connectionString);
+        await database.OpenAsync();
+        await using var command = database.CreateCommand();
+        command.CommandText = "SELECT name FROM items ORDER BY id";
+        var names = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            names.Add(reader.GetString(0));
+        return [.. names];
+    }
+
     private Task<CallToolResult> CallAsync(string name, Dictionary<string, object?> arguments) =>
         client.CallToolAsync(name, arguments, cancellationToken: timeout.Token).AsTask();
 
-    private Task<McpClient> ConnectAsync()
+    private Task<McpClient> ConnectAsync(
+        Func<ElicitRequestParams?, CancellationToken, ValueTask<ElicitResult>>? elicitation = null)
     {
         var executable = Environment.GetEnvironmentVariable("DBMCP_TEST_EXECUTABLE");
         var transport = new StdioClientTransport(new()
@@ -268,7 +395,8 @@ public sealed class McpIntegrationTests : IAsyncLifetime
             ],
             EnvironmentVariables = new Dictionary<string, string?> { ["DBMCP_CONFIG"] = ConfigPath }
         });
-        return McpClient.CreateAsync(transport, cancellationToken: timeout.Token);
+        var options = elicitation is null ? null : new McpClientOptions { Handlers = new() { ElicitationHandler = elicitation } };
+        return McpClient.CreateAsync(transport, options, cancellationToken: timeout.Token);
     }
 
     private JsonElement Success(CallToolResult result)

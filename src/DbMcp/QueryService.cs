@@ -10,6 +10,9 @@ using Oracle.ManagedDataAccess.Client;
 
 namespace DbMcp;
 
+/// <summary>The user's answer to a change: commit it, or keep nothing and say why.</summary>
+internal readonly record struct Confirmation(bool Commit, string? Reason);
+
 internal sealed class QueryService(ConnectionStore store)
 {
     public async Task<JsonObject> TestAsync(string name, CancellationToken cancellationToken)
@@ -23,7 +26,7 @@ internal sealed class QueryService(ConnectionStore store)
     public async Task<(JsonObject Data, string? Csv)> QueryAsync(string name, string sql,
         Dictionary<string, JsonElement>? parameters, int maxRows, bool asCsv, CancellationToken cancellationToken)
     {
-        sql = ReadOnlySql.Validate(sql);
+        sql = SqlFilter.ValidateQuery(sql);
         if (maxRows is < 1 or > 1000)
             throw new UserFacingException("maxRows must be between 1 and 1000.");
         var boundParameters = new QueryParameters(parameters);
@@ -130,6 +133,59 @@ internal sealed class QueryService(ConnectionStore store)
         {
             // No query transaction is ever committed, including failures and cancellations.
             await transaction.RollbackAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Runs one change in a transaction, then asks <paramref name="confirm"/> with the number of affected rows and
+    /// commits only on a yes. The change is made but not committed while the user decides, so its locks are held.
+    /// </summary>
+    public async Task<JsonObject> ChangeAsync(string name, string sql, Dictionary<string, JsonElement>? parameters,
+        Func<int, CancellationToken, Task<Confirmation>> confirm, CancellationToken cancellationToken)
+    {
+        sql = SqlFilter.ValidateChange(sql);
+        var boundParameters = new QueryParameters(parameters);
+        var profile = await store.GetAsync(name, cancellationToken);
+        if (!profile.AllowWrites)
+            throw new UserFacingException($"Connection '{name}' does not allow writes. Only the user can allow them, " +
+                "by configuring it again with allowWrites=true and overwrite=true.");
+        await using var connection = ConnectionFactory.Create(profile, store.Unprotect(profile), writable: true);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        await connection.OpenAsync(timeout.Token);
+        await using var transaction = await connection.BeginTransactionAsync(timeout.Token);
+        var decided = false;
+        try
+        {
+            int rowsAffected;
+            await using (var command = CreateCommand(connection, transaction, sql))
+            {
+                boundParameters.AddTo(command);
+                rowsAffected = await command.ExecuteNonQueryAsync(timeout.Token);
+            }
+            var confirmation = await confirm(rowsAffected, cancellationToken);
+            var result = new JsonObject { ["connection"] = name, ["rowsAffected"] = rowsAffected };
+            if (confirmation.Commit)
+            {
+                // A failed commit is reported as it is: no rollback after it, the transaction's disposal ends it.
+                decided = true;
+                await transaction.CommitAsync(CancellationToken.None);
+            }
+            result["committed"] = confirmation.Commit;
+            if (!confirmation.Commit)
+                result["reason"] = confirmation.Reason;
+            return result;
+        }
+        catch (InvalidOperationException exception) when (exception.Source == "Microsoft.Data.Sqlite")
+        {
+            throw new UserFacingException(
+                "SQLite could not execute the command. Supply a value for every SQL parameter, including explicit nulls, and check connection settings.");
+        }
+        finally
+        {
+            // Declined, failed or cancelled: nothing is kept.
+            if (!decided)
+                await transaction.RollbackAsync(CancellationToken.None);
         }
     }
 

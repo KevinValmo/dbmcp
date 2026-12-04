@@ -15,17 +15,87 @@ public sealed class ConnectionStoreTests : IDisposable
     [InlineData("sqlserver", "Server=localhost;Database=example;User ID=reader;Password=sample-secret")]
     [InlineData("postgresql", "Host=localhost;Database=example;Username=reader;Password=sample-secret")]
     [InlineData("oracle", "Data Source=localhost:1521/FREEPDB1;User Id=reader;Password=sample-secret")]
-    public async Task SaveAsync_RemoteProfile_RequiresConfirmationAndEncryptsCredentials(string provider, string connectionString)
+    public async Task SaveAsync_RemoteProfile_RequiresPrivilegesAndEncryptsCredentials(string provider, string connectionString)
     {
         await Assert.ThrowsAsync<UserFacingException>(() =>
-            store.SaveAsync("db", provider, connectionString, false, false, CancellationToken.None));
+            store.SaveAsync("db", provider, connectionString, null, false, false, CancellationToken.None));
+        await Assert.ThrowsAsync<UserFacingException>(() =>
+            store.SaveAsync("db", provider, connectionString, "readonly", false, false, CancellationToken.None));
+        Assert.False(File.Exists(store.ConfigPath));
 
-        await store.SaveAsync("db", provider, connectionString, true, false, CancellationToken.None);
+        await store.SaveAsync("db", provider, connectionString, "read-only", false, false, CancellationToken.None);
         var saved = await File.ReadAllTextAsync(store.ConfigPath);
         Assert.DoesNotContain("sample-secret", saved);
         Assert.DoesNotContain(connectionString, saved);
         var profile = await store.GetAsync("db", CancellationToken.None);
+        Assert.Equal("read-only", profile.AccountPrivileges);
         Assert.Contains("sample-secret", store.Unprotect(profile));
+    }
+
+    [Fact]
+    public async Task SaveAsync_ReadWriteAccount_IsSavedAsDeclared()
+    {
+        await store.SaveAsync("db", "sqlserver", "Server=localhost;Database=example", "read-write", false, false, CancellationToken.None);
+        Assert.Equal("read-write", (await new ConnectionStore(store.ConfigPath).GetAsync("db", CancellationToken.None)).AccountPrivileges);
+    }
+
+    [Fact]
+    public async Task SaveAsync_Sqlite_RejectsAccountPrivileges()
+    {
+        var connectionString = "Data Source=" + Path.Combine(directory, "example.db");
+        var exception = await Assert.ThrowsAsync<UserFacingException>(() =>
+            store.SaveAsync("db", "sqlite", connectionString, "read-only", false, false, CancellationToken.None));
+        Assert.Contains("omit accountPrivileges", exception.Message);
+
+        await store.SaveAsync("db", "sqlite", connectionString, null, false, false, CancellationToken.None);
+        Assert.Null((await store.GetAsync("db", CancellationToken.None)).AccountPrivileges);
+    }
+
+    [Fact]
+    public async Task ListAsync_Version3Profiles_ReadConfirmationAsReadOnlyAndRewriteWithoutIt()
+    {
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(store.ConfigPath, """
+            [
+              {"Name":"remote","Provider":"postgresql","ProtectedConnectionString":"x","ReadOnlyAccountConfirmed":true},
+              {"Name":"local","Provider":"sqlite","ProtectedConnectionString":"x","ReadOnlyAccountConfirmed":true}
+            ]
+            """);
+        var profiles = await store.ListAsync(CancellationToken.None);
+        Assert.Equal("read-only", profiles.Single(p => p.Name == "remote").AccountPrivileges);
+        Assert.Null(profiles.Single(p => p.Name == "local").AccountPrivileges);
+
+        await store.SaveAsync("other", "oracle", "Data Source=localhost/FREEPDB1", "read-write", false, false, CancellationToken.None);
+        var saved = await File.ReadAllTextAsync(store.ConfigPath);
+        Assert.DoesNotContain("ReadOnlyAccountConfirmed", saved);
+        Assert.Equal("read-only", (await store.GetAsync("remote", CancellationToken.None)).AccountPrivileges);
+    }
+
+    [Fact]
+    public async Task SaveAsync_AllowWrites_NeedsReadWriteAccountOrSqlite()
+    {
+        var exception = await Assert.ThrowsAsync<UserFacingException>(() =>
+            store.SaveAsync("db", "postgresql", "Host=localhost", "read-only", true, false, CancellationToken.None));
+        Assert.Contains("allowWrites", exception.Message);
+
+        await store.SaveAsync("db", "postgresql", "Host=localhost", "read-write", true, false, CancellationToken.None);
+        await store.SaveAsync("file", "sqlite", "Data Source=" + Path.Combine(directory, "example.db"), null, true, false, CancellationToken.None);
+        var profiles = await new ConnectionStore(store.ConfigPath).ListAsync(CancellationToken.None);
+        Assert.All(profiles, profile => Assert.True(profile.AllowWrites));
+    }
+
+    [Theory]
+    [InlineData("""{"Name":"remote","Provider":"postgresql","ProtectedConnectionString":"x","AccountPrivileges":"read-only","AllowWrites":true}""")]
+    [InlineData("""{"Name":"remote","Provider":"postgresql","ProtectedConnectionString":"x","ReadOnlyAccountConfirmed":false}""")]
+    [InlineData("""{"Name":"remote","Provider":"postgresql","ProtectedConnectionString":"x","AccountPrivileges":"admin"}""")]
+    [InlineData("""{"Name":"local","Provider":"sqlite","ProtectedConnectionString":"x","AccountPrivileges":"read-write"}""")]
+    public async Task ListAsync_ProfileWithInvalidPrivileges_ThrowsAndKeepsFile(string profile)
+    {
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(store.ConfigPath, $"[{profile}]");
+        var exception = await Assert.ThrowsAsync<UserFacingException>(() => store.ListAsync(CancellationToken.None));
+        Assert.Contains("invalid or duplicate profiles", exception.Message);
+        Assert.Equal($"[{profile}]", await File.ReadAllTextAsync(store.ConfigPath));
     }
 
     [Fact]
@@ -33,7 +103,7 @@ public sealed class ConnectionStoreTests : IDisposable
     {
         await Task.WhenAll(Enumerable.Range(0, 8).Select(index =>
             new ConnectionStore(store.ConfigPath).SaveAsync($"db{index}", "postgresql",
-                "Host=localhost;Database=test", true, false, CancellationToken.None)));
+                "Host=localhost;Database=test", "read-only", false, false, CancellationToken.None)));
         var profiles = await store.ListAsync(CancellationToken.None);
         Assert.Equal(8, profiles.Length);
         Assert.All(profiles, profile => Assert.Contains("Database=test", store.Unprotect(profile)));
@@ -54,12 +124,12 @@ public sealed class ConnectionStoreTests : IDisposable
     [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")]
     public void Unprotect_DamagedCiphertext_ThrowsConfigurationException(string protectedConnectionString) =>
         Assert.Throws<ConfigurationException>(() =>
-            store.Unprotect(new ConnectionProfile("db", "sqlite", protectedConnectionString, false)));
+            store.Unprotect(new ConnectionProfile("db", "sqlite", protectedConnectionString, null)));
 
     [UnixFact, UnsupportedOSPlatform("windows")]
     public async Task SaveAsync_OnUnix_KeepsKeyAndConfigurationPrivateToTheUser()
     {
-        await store.SaveAsync("db", "postgresql", "Host=localhost;Password=sample-secret", true, false, CancellationToken.None);
+        await store.SaveAsync("db", "postgresql", "Host=localhost;Password=sample-secret", "read-only", false, false, CancellationToken.None);
         const UnixFileMode userReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         Assert.Equal(userReadWrite, File.GetUnixFileMode(store.ConfigPath + ".key"));
         Assert.Equal(userReadWrite, File.GetUnixFileMode(store.ConfigPath));
@@ -70,7 +140,7 @@ public sealed class ConnectionStoreTests : IDisposable
     [UnixFact, UnsupportedOSPlatform("windows")]
     public async Task Unprotect_OnUnix_KeyReadableByOthers_ThrowsConfigurationException()
     {
-        await store.SaveAsync("db", "postgresql", "Host=localhost;Password=sample-secret", true, false, CancellationToken.None);
+        await store.SaveAsync("db", "postgresql", "Host=localhost;Password=sample-secret", "read-only", false, false, CancellationToken.None);
         var profile = await store.GetAsync("db", CancellationToken.None);
         File.SetUnixFileMode(store.ConfigPath + ".key",
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
@@ -81,7 +151,7 @@ public sealed class ConnectionStoreTests : IDisposable
     [UnixFact, UnsupportedOSPlatform("windows")]
     public async Task Unprotect_OnUnix_WithoutKey_ThrowsConfigurationException()
     {
-        await store.SaveAsync("db", "postgresql", "Host=localhost;Password=sample-secret", true, false, CancellationToken.None);
+        await store.SaveAsync("db", "postgresql", "Host=localhost;Password=sample-secret", "read-only", false, false, CancellationToken.None);
         var profile = await store.GetAsync("db", CancellationToken.None);
         File.Delete(store.ConfigPath + ".key");
         Assert.Throws<ConfigurationException>(() => store.Unprotect(profile));
