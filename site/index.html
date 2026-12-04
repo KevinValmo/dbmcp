@@ -143,8 +143,8 @@
     </section>
 
     <section class="section container" id="databases" aria-labelledby="databases-title">
-      <h2 id="databases-title">Four databases, each kept read-only</h2>
-      <p class="section-intro">dbmcp uses the read-only mode each database offers, and rolls back every query on top of it.</p>
+      <h2 id="databases-title">Four databases, queries kept read-only</h2>
+      <p class="section-intro">Every query uses the read-only mode its database offers, and is rolled back on top of it. Changes go through execute, one confirmed transaction at a time.</p>
       <div class="panel">
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="databases-title">
           <table class="data-table">
@@ -250,7 +250,7 @@
         </li>
         <li class="card">
           <h3>Save a connection</h3>
-          <p>The agent calls configure_connection, and the connection string is encrypted before it is saved: with DPAPI for your Windows user, on Linux with a key only your user can read.</p>
+          <p>The agent calls configure_connection, and the connection string is encrypted before it is saved: with DPAPI for your Windows user, on Linux with a key only your user can read. You say whether the account can only read or can also write.</p>
           <p class="small">Prefer integrated authentication: what is typed in the chat stays in its history.</p>
         </li>
       </ol>

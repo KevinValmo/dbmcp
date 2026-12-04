@@ -34,7 +34,7 @@ Things to know when using it:
 
 - [README](https://raw.githubusercontent.com/KevinValmo/dbmcp/main/README.md): the whole documentation, as Markdown
 - [MCP tools](https://github.com/KevinValmo/dbmcp#mcp-tools): the six tools, connections, queries and changes
-- [Response format](https://github.com/KevinValmo/dbmcp#response-format): CSV and JSON, types, limits on values
+- [Response format](https://github.com/KevinValmo/dbmcp#response-format): CSV and JSON, and the types that need a conversion in SQL
 - [Configuration file and credentials](https://github.com/KevinValmo/dbmcp#configuration-file-and-credentials): where connections are saved and how they are encrypted
 - [Safety and limits](https://github.com/KevinValmo/dbmcp#safety-and-limits): what is refused, and what a read-write account can still do
 
