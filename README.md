@@ -151,7 +151,7 @@ dotnet publish src/DbMcp -c Release -r win-x64 -o artifacts/publish   # linux-x6
 
 - **The server:** the [MCP configuration](.vscode/mcp.json) of this folder starts `artifacts\publish\DbMcp.exe`. stdout carries only the protocol, and logs go to stderr.
 - **Tests:** they cover the SQL filter, the profiles and their encryption, and the MCP tools end to end over stdio against a temporary SQLite database. To run the end-to-end tests on a published executable, set `DBMCP_TEST_EXECUTABLE` to its path and filter on `McpIntegrationTests`.
-- **Testing on real databases:** SQL Server, PostgreSQL and Oracle are not part of the automated tests. Version 3.0 was checked against them in Docker; the writes added in 4.0 were tested on SQLite only.
+- **Testing on real databases:** SQL Server, PostgreSQL and Oracle are not part of the automated tests. Version 4.0.1 was checked against them in Docker, for both reads and writes: SQL Server 2025 with a SQL login over TLS, PostgreSQL 18 over TLS and Oracle Database Free 23.26.
 - **Native AOT:**
   - the project's code uses no reflection that the AOT compiler cannot analyze;
   - the drivers' own trimming warnings (IL2104, IL3053, IL3000) concern features dbmcp does not use;

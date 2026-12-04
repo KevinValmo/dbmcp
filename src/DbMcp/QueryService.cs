@@ -149,6 +149,10 @@ internal sealed class QueryService(ConnectionStore store)
         if (!profile.AllowWrites)
             throw new UserFacingException($"Connection '{name}' does not allow writes. Only the user can allow them, " +
                 "by configuring it again with allowWrites=true and overwrite=true.");
+        // The filter removes a final ';', which Oracle refuses. SQL Server requires one after MERGE (error 10713), so it
+        // gets it back, on a line of its own in case the statement ends with a -- comment.
+        if (profile.Provider == "sqlserver")
+            sql += "\n;";
         await using var connection = ConnectionFactory.Create(profile, store.Unprotect(profile), writable: true);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <Version>4.0.0</Version>
+    <Version>4.0.1</Version>
     <!-- Native AOT: publish a native executable (needs the MSVC build tools on Windows, clang and zlib on Linux). It also runs the trimming,
          AOT and single-file analyzers on our code during build, where warnings are errors. -->
     <PublishAot>true</PublishAot>
