@@ -538,6 +538,11 @@ pre {
   color: var(--on-accent);
 }
 
+.access-write {
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+
 /* Three steps */
 
 .steps {
