@@ -25,7 +25,7 @@ REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "KevinValmo/dbmcp")
 PROJECT = pathlib.Path(__file__).resolve().parents[2] / "src" / "DbMcp" / "DbMcp.csproj"
 
 # The packages release.yml uploads, by the key of their placeholders.
-PACKAGES = {"WIN": "win-x64.zip", "LINUX": "linux-x64.tar.gz"}
+PACKAGES = {"WIN": "win-x64.zip", "LINUX": "linux-x64.tar.gz", "MAC": "osx-arm64.tar.gz"}
 
 
 def request(url, accept="application/vnd.github+json"):

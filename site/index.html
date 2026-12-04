@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>dbmcp — read-only access to your databases for AI agents, over MCP</title>
-  <meta name="description" content="A local MCP server for Windows and Linux that gives an AI agent read-only access to SQL Server, PostgreSQL, SQLite and Oracle. Connection strings encrypted, every query rolled back, changes only after you confirm. A native executable, MIT license.">
+  <meta name="description" content="A local MCP server for Windows, Linux and macOS that gives an AI agent read-only access to SQL Server, PostgreSQL, SQLite and Oracle: the schema, queries rolled back, changes only after you confirm, connection strings encrypted. A native executable, MIT license.">
   <meta name="author" content="Kevin Valmorbida">
   <link rel="canonical" href="https://kevinvalmo.github.io/dbmcp/">
 
@@ -14,18 +14,18 @@
   <meta property="og:site_name" content="dbmcp">
   <meta property="og:locale" content="en_US">
   <meta property="og:title" content="dbmcp — read-only access to your databases for AI agents">
-  <meta property="og:description" content="A local MCP server for Windows and Linux: SQL Server, PostgreSQL, SQLite and Oracle, connection strings encrypted, every query rolled back.">
+  <meta property="og:description" content="A local MCP server for Windows, Linux and macOS: SQL Server, PostgreSQL, SQLite and Oracle, connection strings encrypted, every query rolled back.">
   <meta property="og:url" content="https://kevinvalmo.github.io/dbmcp/">
   <meta property="og:image" content="https://kevinvalmo.github.io/dbmcp/og-image.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="dbmcp, MCP server for Windows and Linux: give your AI agent read-only access to your databases.">
+  <meta property="og:image:alt" content="dbmcp, MCP server for Windows, Linux and macOS: give your AI agent read-only access to your databases.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="dbmcp — read-only access to your databases for AI agents">
-  <meta name="twitter:description" content="A local MCP server for Windows and Linux: SQL Server, PostgreSQL, SQLite and Oracle, connection strings encrypted, every query rolled back.">
+  <meta name="twitter:description" content="A local MCP server for Windows, Linux and macOS: SQL Server, PostgreSQL, SQLite and Oracle, connection strings encrypted, every query rolled back.">
   <meta name="twitter:image" content="https://kevinvalmo.github.io/dbmcp/og-image.png">
-  <meta name="twitter:image:alt" content="dbmcp, MCP server for Windows and Linux: give your AI agent read-only access to your databases.">
+  <meta name="twitter:image:alt" content="dbmcp, MCP server for Windows, Linux and macOS: give your AI agent read-only access to your databases.">
 
   <meta name="theme-color" content="#F4F4F7">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -44,12 +44,12 @@
           "@type": "SoftwareApplication",
           "@id": "https://kevinvalmo.github.io/dbmcp/#app",
           "name": "dbmcp",
-          "description": "A local stdio MCP server that gives an AI agent read-only access to SQL Server, PostgreSQL, SQLite and Oracle databases: connection strings encrypted for the user, one SELECT per query in a transaction that is always rolled back, and changes to data only when the user asks and confirms each one.",
+          "description": "A local stdio MCP server that gives an AI agent read-only access to SQL Server, PostgreSQL, SQLite and Oracle databases: their schema, one SELECT per query in a transaction that is always rolled back, changes to data only when the user asks and confirms each one, and connection strings encrypted for the user.",
           "url": "https://kevinvalmo.github.io/dbmcp/",
           "applicationCategory": "DeveloperApplication",
-          "operatingSystem": ["Windows", "Linux"],
+          "operatingSystem": ["Windows", "Linux", "macOS"],
           "softwareVersion": "@@VERSION@@",
-          "downloadUrl": ["@@WIN_URL@@", "@@LINUX_URL@@"],
+          "downloadUrl": ["@@WIN_URL@@", "@@LINUX_URL@@", "@@MAC_URL@@"],
           "license": "https://opensource.org/license/mit",
           "isAccessibleForFree": true,
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
@@ -99,11 +99,11 @@
 
   <main id="main">
     <section class="hero container" aria-labelledby="title">
-      <p class="pill">MCP server for Windows and Linux · v@@VERSION@@</p>
+      <p class="pill">MCP server for Windows, Linux and macOS · v@@VERSION@@</p>
       <h1 id="title">Give your AI agent <span class="nowrap">read-only</span> access to your databases.</h1>
       <p class="lead">SQL Server, PostgreSQL, SQLite and Oracle. dbmcp runs on your computer, keeps connection strings encrypted and rolls back every query. It changes data only when you ask, after you confirm.</p>
       <div class="actions">
-        <a class="button button-primary" href="#download">Download <span>Windows · Linux</span></a>
+        <a class="button button-primary" href="#download">Download <span>Windows · Linux · macOS</span></a>
         <a class="button button-secondary" href="https://github.com/KevinValmo/dbmcp#readme">Read the docs</a>
       </div>
       <p class="hero-meta">A native executable, no .NET runtime · MIT License · by <a href="https://kevinvalmo.github.io/">Kevin Valmorbida</a></p>
@@ -183,8 +183,8 @@
     </section>
 
     <section class="section container" id="tools" aria-labelledby="tools-title">
-      <h2 id="tools-title">Six tools for the agent</h2>
-      <p class="section-intro">query reads data, and execute changes it only when you ask and confirm. The others manage the saved connections.</p>
+      <h2 id="tools-title">Seven tools for the agent</h2>
+      <p class="section-intro">describe reads the schema and query reads data; execute changes data only when you ask and confirm. The others manage the saved connections.</p>
       <div class="panel">
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="tools-title">
           <table class="data-table tools-table">
@@ -196,6 +196,11 @@
               </tr>
             </thead>
             <tbody>
+              <tr>
+                <th scope="row">describe</th>
+                <td>Lists the tables and views, or the columns and keys of one, so the agent writes SQL with the right names.</td>
+                <td><span class="access access-read">Reads the schema</span></td>
+              </tr>
               <tr>
                 <th scope="row">query</th>
                 <td>Runs one parameterized SELECT or WITH and returns the rows as CSV or JSON.</td>
@@ -246,12 +251,13 @@
   "type": "stdio",
   "command": "C:\\Tools\\dbmcp\\DbMcp.exe"
 }</code></pre>
-          <p class="small">On Linux, the path of DbMcp, such as /opt/dbmcp/DbMcp.</p>
+          <p class="small">On Linux and macOS, the path of DbMcp, such as /opt/dbmcp/DbMcp.</p>
         </li>
         <li class="card">
           <h3>Save a connection</h3>
-          <p>The agent calls configure_connection, and the connection string is encrypted before it is saved: with DPAPI for your Windows user, on Linux with a key only your user can read. You say whether the account can only read or can also write.</p>
-          <p class="small">Prefer integrated authentication: what is typed in the chat stays in its history.</p>
+          <p>Ask the agent, or keep the password out of the chat and save it from a terminal:</p>
+<pre class="snippet" tabindex="0"><code>DbMcp add shop --provider postgresql --account-privileges read-only</code></pre>
+          <p class="small">The connection string is encrypted before it is saved: with DPAPI for your Windows user, on Linux and macOS with a key only your user can read. You say whether the account can only read or can also write.</p>
         </li>
       </ol>
     </section>
@@ -274,6 +280,13 @@
             <p>glibc 2.35 or later, as on Ubuntu 22.04 and Debian 12 and later, and ICU (libicu), which most systems have.</p>
             <a class="button button-primary" href="@@LINUX_URL@@">Download for Linux</a>
             <p class="checksum"><span>SHA-256</span> <code>@@LINUX_SHA256@@</code></p>
+          </article>
+          <article class="package" aria-labelledby="mac-title">
+            <h3 id="mac-title">macOS <span>Apple Silicon</span></h3>
+            <p class="package-file">@@MAC_FILE@@ · @@MAC_SIZE@@</p>
+            <p>macOS 15 or later. Not notarized by Apple: after unpacking, run xattr -dr com.apple.quarantine on the folder.</p>
+            <a class="button button-primary" href="@@MAC_URL@@">Download for macOS</a>
+            <p class="checksum"><span>SHA-256</span> <code>@@MAC_SHA256@@</code></p>
           </article>
         </div>
         <p class="download-note">Built and tested by GitHub Actions on each system, from the tagged commit. The checksums are also in the SHA256SUMS file of the release.</p>
