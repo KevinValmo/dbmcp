@@ -1,7 +1,7 @@
 name: CI
 
 # Every push to main and every pull request: build, tests, the Native AOT executable and the end-to-end tests
-# on it, on Windows and on Linux. A change to the site alone does not touch the server: pages.yml publishes it.
+# on it, on Windows, Linux and macOS. A change to the site alone does not touch the server: pages.yml publishes it.
 on:
   push:
     branches: [main]
@@ -37,6 +37,10 @@ jobs:
           - os: ubuntu-22.04
             rid: linux-x64
             executable: DbMcp
+          # Apple Silicon. The executable runs on the macOS versions .NET 11 supports: 15 and later.
+          - os: macos-latest
+            rid: osx-arm64
+            executable: DbMcp
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -46,7 +50,8 @@ jobs:
         with:
           global-json-file: global.json
 
-      # Native AOT links with the platform's tools: MSVC is on the Windows image; Linux needs clang and zlib.
+      # Native AOT links with the platform's tools: MSVC and Xcode are on the Windows and macOS images; Linux needs
+      # clang and zlib.
       - name: Native AOT prerequisites
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev

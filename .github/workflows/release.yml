@@ -1,8 +1,8 @@
 name: Release
 
-# A tag v<Version> on a commit of main publishes a GitHub release with the Native AOT executables for Windows
-# and Linux, each built and tested on its own system, and their SHA-256. Then the site is published again,
-# so that it links the new release.
+# A tag v<Version> on a commit of main publishes a GitHub release with the Native AOT executables for Windows,
+# Linux and macOS, each built and tested on its own system, and their SHA-256; the macOS one is not notarized.
+# Then the site is published again, so that it links the new release.
 #
 #   git tag v3.0.0 && git push origin v3.0.0
 on:
@@ -69,6 +69,10 @@ jobs:
           - os: ubuntu-22.04
             rid: linux-x64
             executable: DbMcp
+          # Apple Silicon, macOS 15 or later (the versions .NET 11 supports).
+          - os: macos-latest
+            rid: osx-arm64
+            executable: DbMcp
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -112,8 +116,9 @@ jobs:
           if (-not (Test-Path "artifacts/$env:PACKAGE.zip")) { throw "artifacts/$env:PACKAGE.zip was not created." }
           "ARCHIVE=artifacts/$env:PACKAGE.zip" >> $env:GITHUB_ENV
 
+      # The debug symbols (.dbg on Linux, the .dSYM folder on macOS) stay out: only the files are copied.
       - name: Package (tar.gz, one folder)
-        if: runner.os == 'Linux'
+        if: runner.os != 'Windows'
         run: |
           mkdir -p "artifacts/package/$PACKAGE"
           find artifacts/publish -maxdepth 1 -type f ! -name '*.dbg' -exec cp -p {} "artifacts/package/$PACKAGE/" \;
@@ -149,6 +154,7 @@ jobs:
               case "$file" in
                 *win-x64*) system="Windows x64" ;;
                 *linux-x64*) system="Linux x64, glibc 2.35 or later" ;;
+                *osx-arm64*) system="macOS 15 or later, Apple Silicon; not notarized (see the README)" ;;
               esac
               echo "| \`$file\` | $system | \`$sum\` |"
             done < dist/SHA256SUMS

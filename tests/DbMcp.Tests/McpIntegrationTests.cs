@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -43,6 +44,7 @@ public sealed class McpIntegrationTests : IAsyncLifetime
         var tools = await client.ListToolsAsync();
         Assert.Contains(tools, tool => tool.Name == "configure_connection");
         Assert.Contains(tools, tool => tool.Name == "query");
+        Assert.True(Assert.Single(tools, tool => tool.Name == "describe").ProtocolTool.Annotations?.ReadOnlyHint);
         Assert.True(Assert.Single(tools, tool => tool.Name == "execute").ProtocolTool.Annotations?.DestructiveHint);
         await ConfigureAsync();
         Success(await CallAsync("test_connection", new() { ["name"] = "local" }));
@@ -316,6 +318,113 @@ public sealed class McpIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Describe_ListsTablesAndViewsAndDescribesColumnsAndKeys()
+    {
+        await RunSqlAsync("""
+            CREATE TABLE categories (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL DEFAULT 'none');
+            CREATE TABLE tagged (item_id INTEGER NOT NULL REFERENCES items, category_id INTEGER REFERENCES categories (id),
+                PRIMARY KEY (item_id, category_id));
+            CREATE VIEW item_names AS SELECT name FROM items;
+            INSERT INTO categories (label) VALUES ('one');
+            """);
+        await ConfigureAsync();
+
+        // sqlite_sequence, made by AUTOINCREMENT, belongs to SQLite and is left out.
+        var list = Success(await CallAsync("describe", new() { ["name"] = "local" }));
+        var main = Assert.Single(list.GetProperty("schemas").EnumerateArray());
+        Assert.Equal("main", main.GetProperty("name").GetString());
+        Assert.Equal(["categories", "items", "tagged"], Strings(main.GetProperty("tables")));
+        Assert.Equal(["item_names"], Strings(main.GetProperty("views")));
+        Assert.False(list.GetProperty("truncated").GetBoolean());
+        Assert.Empty(Success(await CallAsync("describe", new() { ["name"] = "local", ["schema"] = "other" }))
+            .GetProperty("schemas").EnumerateArray());
+
+        var tagged = Success(await CallAsync("describe", new() { ["name"] = "local", ["table"] = "TAGGED" }));
+        Assert.Equal("main", tagged.GetProperty("schema").GetString());
+        Assert.Equal("tagged", tagged.GetProperty("name").GetString());
+        Assert.Equal("table", tagged.GetProperty("type").GetString());
+        var columns = tagged.GetProperty("columns");
+        Assert.Equal("item_id", columns[0].GetProperty("name").GetString());
+        Assert.Equal("INTEGER", columns[0].GetProperty("type").GetString());
+        Assert.False(columns[0].GetProperty("nullable").GetBoolean());
+        Assert.True(columns[1].GetProperty("nullable").GetBoolean());
+        Assert.Equal(["item_id", "category_id"], Strings(tagged.GetProperty("primaryKey")));
+        var keys = tagged.GetProperty("foreignKeys").EnumerateArray()
+            .ToDictionary(key => key.GetProperty("references").GetProperty("table").GetString()!);
+        Assert.Equal(["item_id"], Strings(keys["items"].GetProperty("columns")));
+        // REFERENCES items, without columns: the primary key of items.
+        Assert.Equal(["id"], Strings(keys["items"].GetProperty("references").GetProperty("columns")));
+        Assert.Equal(["category_id"], Strings(keys["categories"].GetProperty("columns")));
+        Assert.Equal(["id"], Strings(keys["categories"].GetProperty("references").GetProperty("columns")));
+
+        var categories = Success(await CallAsync("describe", new() { ["name"] = "local", ["table"] = "main.categories" }));
+        Assert.Equal("'none'", categories.GetProperty("columns")[1].GetProperty("default").GetString());
+        Assert.False(categories.GetProperty("columns")[0].TryGetProperty("default", out _));
+        var view = Success(await CallAsync("describe", new() { ["name"] = "local", ["table"] = "item_names" }));
+        Assert.Equal("view", view.GetProperty("type").GetString());
+        Assert.Empty(view.GetProperty("primaryKey").EnumerateArray());
+
+        var missing = await CallAsync("describe", new() { ["name"] = "local", ["table"] = "missing" });
+        Assert.True(missing.IsError);
+        Assert.Contains("No table or view named 'missing'", Assert.IsType<TextContentBlock>(Assert.Single(missing.Content)).Text);
+    }
+
+    [Fact]
+    public async Task Add_InATerminal_SavesAndTestsTheConnectionWithoutShowingIt()
+    {
+        var added = await RunCliAsync(ConnectionString, "add", "local", "--provider", "sqlite");
+        Assert.True(added.ExitCode == 0, added.Output + added.Error);
+        Assert.Contains("Saved 'local' (sqlite)", added.Output);
+        Assert.Contains("Connection test passed", added.Output);
+        Assert.DoesNotContain(DatabasePath, added.Output + added.Error);
+        Assert.DoesNotContain(DatabasePath, await File.ReadAllTextAsync(ConfigPath));
+
+        // The MCP server reads the same connections.
+        var listed = Assert.Single(Success(await CallAsync("list_connections", new())).GetProperty("connections").EnumerateArray());
+        Assert.Equal("local", listed.GetProperty("name").GetString());
+        Assert.False(listed.GetProperty("allowWrites").GetBoolean());
+        Success(await CallAsync("query", new() { ["name"] = "local", ["sql"] = "SELECT name FROM items" }));
+
+        var again = await RunCliAsync(ConnectionString, "add", "local", "--provider", "sqlite");
+        Assert.Equal(1, again.ExitCode);
+        Assert.Contains("--overwrite", again.Error);
+        var replaced = await RunCliAsync(ConnectionString, "add", "local", "--provider", "sqlite", "--allow-writes", "--overwrite");
+        Assert.True(replaced.ExitCode == 0, replaced.Output + replaced.Error);
+        Assert.True(Success(await CallAsync("list_connections", new())).GetProperty("connections")[0].GetProperty("allowWrites").GetBoolean());
+
+        // Saved, but the test fails: the cause without the provider's message, which names the file.
+        var missingPath = Path.Combine(directory, "missing.db");
+        var failed = await RunCliAsync(new SqliteConnectionStringBuilder { DataSource = missingPath }.ConnectionString,
+            "add", "missing", "--provider", "sqlite");
+        Assert.Equal(1, failed.ExitCode);
+        Assert.Contains("its test failed (SqliteException, SQLite error 14", failed.Error);
+        Assert.DoesNotContain(missingPath, failed.Output + failed.Error);
+        Assert.False(File.Exists(missingPath));
+
+        var version = await RunCliAsync("", "--version");
+        Assert.Equal(typeof(ConnectionStore).Assembly.GetName().Version!.ToString(3), version.Output.Trim());
+    }
+
+    [Theory]
+    [InlineData("add app --provider postgresql")]
+    [InlineData("add app --provider postgresql --account-privileges readonly")]
+    [InlineData("add app --provider postgresql --account-privileges read-only --allow-writes")]
+    [InlineData("add app --provider sqlite --account-privileges read-only")]
+    [InlineData("add app --provider mysql")]
+    [InlineData("add --provider sqlite")]
+    [InlineData("add app")]
+    [InlineData("add app --provider sqlite --unknown")]
+    [InlineData("remove app")]
+    public async Task Add_UsageErrors_AskForNothingAndSaveNothing(string arguments)
+    {
+        var result = await RunCliAsync("Host=localhost;Password=sample-secret", arguments.Split(' '));
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("DbMcp --help", result.Error);
+        Assert.DoesNotContain("Connection string", result.Error);
+        Assert.False(File.Exists(ConfigPath));
+    }
+
+    [Fact]
     public async Task Query_SqliteReadWriteConnectionString_IsForcedReadOnlyAndNeverCreatesMissingFile()
     {
         var missingPath = Path.Combine(directory, "missing.db");
@@ -377,22 +486,71 @@ public sealed class McpIntegrationTests : IAsyncLifetime
     private Task<CallToolResult> CallAsync(string name, Dictionary<string, object?> arguments) =>
         client.CallToolAsync(name, arguments, cancellationToken: timeout.Token).AsTask();
 
+    private static string[] Strings(JsonElement array) => array.EnumerateArray().Select(value => value.GetString()!).ToArray();
+
+    private async Task RunSqlAsync(string sql)
+    {
+        var connectionString = new SqliteConnectionStringBuilder(ConnectionString) { Pooling = false }.ConnectionString;
+        await using var database = new SqliteConnection(connectionString);
+        await database.OpenAsync();
+        await using var command = database.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>The server's executable: the published one if DBMCP_TEST_EXECUTABLE names it, else the built DLL.</summary>
+    private static (string Command, string[] Arguments) ServerCommand()
+    {
+        var executable = Environment.GetEnvironmentVariable("DBMCP_TEST_EXECUTABLE");
+        return executable is not null ? (executable, []) : ("dotnet",
+        [
+            "exec",
+            "--runtimeconfig", Path.Combine(AppContext.BaseDirectory, "DbMcp.Tests.runtimeconfig.json"),
+            "--depsfile", Path.Combine(AppContext.BaseDirectory, "DbMcp.Tests.deps.json"),
+            typeof(ConnectionStore).Assembly.Location
+        ]);
+    }
+
+    /// <summary>Runs a terminal command of DbMcp, with <paramref name="input"/> as its standard input.</summary>
+    private async Task<(int ExitCode, string Output, string Error)> RunCliAsync(string input, params string[] arguments)
+    {
+        var (command, serverArguments) = ServerCommand();
+        var start = new ProcessStartInfo(command)
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false
+        };
+        foreach (var argument in serverArguments.Concat(arguments))
+            start.ArgumentList.Add(argument);
+        start.Environment["DBMCP_CONFIG"] = ConfigPath;
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+        var error = process.StandardError.ReadToEndAsync(timeout.Token);
+        try
+        {
+            await process.StandardInput.WriteLineAsync(input);
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // The command ended without reading its input, as it does on a usage error.
+        }
+        await process.WaitForExitAsync(timeout.Token);
+        return (process.ExitCode, await output, await error);
+    }
+
     private Task<McpClient> ConnectAsync(
         Func<ElicitRequestParams?, CancellationToken, ValueTask<ElicitResult>>? elicitation = null)
     {
-        var executable = Environment.GetEnvironmentVariable("DBMCP_TEST_EXECUTABLE");
+        var (command, arguments) = ServerCommand();
         var transport = new StdioClientTransport(new()
         {
             Name = "integration-test",
             StandardErrorLines = line => standardError.Enqueue(line),
-            Command = executable ?? "dotnet",
-            Arguments = executable is not null ? [] :
-            [
-                "exec",
-                "--runtimeconfig", Path.Combine(AppContext.BaseDirectory, "DbMcp.Tests.runtimeconfig.json"),
-                "--depsfile", Path.Combine(AppContext.BaseDirectory, "DbMcp.Tests.deps.json"),
-                typeof(ConnectionStore).Assembly.Location
-            ],
+            Command = command,
+            Arguments = arguments,
             EnvironmentVariables = new Dictionary<string, string?> { ["DBMCP_CONFIG"] = ConfigPath }
         });
         var options = elicitation is null ? null : new McpClientOptions { Handlers = new() { ElicitationHandler = elicitation } };

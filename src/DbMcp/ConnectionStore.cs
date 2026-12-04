@@ -207,7 +207,7 @@ internal sealed partial class ConnectionStore
         }
     }
 
-    private static void ValidateName(string name)
+    internal static void ValidateName(string name)
     {
         if (string.IsNullOrEmpty(name) || !NamePattern().IsMatch(name))
             throw new UserFacingException("Connection names must contain 1-64 ASCII letters, digits, '_' or '-'.");

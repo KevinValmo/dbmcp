@@ -20,8 +20,9 @@ internal sealed class DatabaseTools(
 {
     [McpServerTool(Name = "configure_connection", Destructive = true, ReadOnly = false)]
     [Description("Save a named database connection locally, encrypted for the current user. " +
-        "Only call at the user's explicit request. Secrets supplied as MCP arguments may enter client/model history. " +
-        "Does not test connectivity. Never echo the connection string.")]
+        "Only call at the user's explicit request. Secrets supplied as MCP arguments may enter client/model history: " +
+        "to keep a password out of the chat, the user can instead run 'DbMcp add <name> --provider <provider>' in a terminal, " +
+        "which asks for the connection string there. Does not test connectivity. Never echo the connection string.")]
     public Task<CallToolResult> ConfigureConnection(
         [Description("Unique name: 1-64 ASCII letters, digits, underscores or hyphens.")] string name,
         [Description("sqlserver, postgresql, sqlite or oracle.")] string provider,
@@ -118,6 +119,18 @@ internal sealed class DatabaseTools(
             var (data, csv) = await queries.QueryAsync(name, sql, parameters, maxRows, asCsv, cancellationToken);
             return Success(data, csv);
         }, cancellationToken);
+
+    [McpServerTool(Name = "describe", ReadOnly = true, Destructive = false)]
+    [Description("Describe the database schema, to write SQL without guessing names. Without table: the tables and views " +
+        "the account can see, by schema (at most 1000; set schema to narrow the list). With table: its columns (type, " +
+        "nullability, default, identity), primary key and foreign keys. Names match case-insensitively; the schema is " +
+        "the owner on Oracle and main on SQLite. Read-only, in a transaction that is rolled back.")]
+    public Task<CallToolResult> Describe(
+        string name,
+        [Description("Only this schema (owner on Oracle). Optional.")] string? schema = null,
+        [Description("A table or view to describe, without its schema; schema.table also works. Optional.")] string? table = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync("describe", () => queries.DescribeAsync(name, schema, table, cancellationToken), cancellationToken);
 
     [McpServerTool(Name = "execute", ReadOnly = false, Destructive = true, Idempotent = false)]
     [Description("Change data with one INSERT, UPDATE, DELETE or MERGE, only when the user explicitly asks for that change: " +

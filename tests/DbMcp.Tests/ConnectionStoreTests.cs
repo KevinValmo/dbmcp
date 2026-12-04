@@ -32,6 +32,22 @@ public sealed class ConnectionStoreTests : IDisposable
         Assert.Contains("sample-secret", store.Unprotect(profile));
     }
 
+    // The paths the README names, on each system the packages are built for.
+    [Fact]
+    public void ConfigPath_ByDefault_IsTheFolderOfTheReadme()
+    {
+        if (Environment.GetEnvironmentVariable("DBMCP_CONFIG") is not null ||
+            Environment.GetEnvironmentVariable("XDG_DATA_HOME") is not null)
+            return;
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var expected = OperatingSystem.IsWindows()
+            ? Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA")!, "DbMcp", "connections.json")
+            : OperatingSystem.IsMacOS()
+                ? Path.Combine(home, "Library", "Application Support", "DbMcp", "connections.json")
+                : Path.Combine(home, ".local", "share", "DbMcp", "connections.json");
+        Assert.Equal(expected, new ConnectionStore().ConfigPath);
+    }
+
     [Fact]
     public async Task SaveAsync_ReadWriteAccount_IsSavedAsDeclared()
     {

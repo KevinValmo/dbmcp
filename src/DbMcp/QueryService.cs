@@ -30,30 +30,8 @@ internal sealed class QueryService(ConnectionStore store)
         if (maxRows is < 1 or > 1000)
             throw new UserFacingException("maxRows must be between 1 and 1000.");
         var boundParameters = new QueryParameters(parameters);
-        var profile = await store.GetAsync(name, cancellationToken);
-        await using var connection = ConnectionFactory.Create(profile, store.Unprotect(profile));
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        var token = timeout.Token;
-        await connection.OpenAsync(token);
-        await using var transaction = connection is SqliteConnection sqlite
-            ? sqlite.BeginTransaction(deferred: true)
-            : await connection.BeginTransactionAsync(token);
-        try
+        return await ReadAsync(name, async (_, connection, transaction, token) =>
         {
-            var readOnlyCommand = profile.Provider switch
-            {
-                "sqlite" => "PRAGMA query_only = ON",
-                "postgresql" => "SET TRANSACTION READ ONLY",
-                "oracle" => "SET TRANSACTION READ ONLY",
-                _ => null
-            };
-            if (readOnlyCommand is not null)
-            {
-                await using var setup = CreateCommand(connection, transaction, readOnlyCommand);
-                await setup.ExecuteNonQueryAsync(token);
-            }
-
             await using var command = CreateCommand(connection, transaction, sql);
             boundParameters.AddTo(command);
             var reader = await command.ExecuteReaderAsync(token);
@@ -123,6 +101,55 @@ internal sealed class QueryService(ConnectionStore store)
             {
                 await CloseReaderAsync(command, reader, exhausted);
             }
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Without <paramref name="table"/>, the tables and views the account can see; with it, the columns and keys of one.
+    /// dbmcp's own catalog queries, in the same read-only transaction as a query.
+    /// </summary>
+    public Task<JsonObject> DescribeAsync(string name, string? schema, string? table, CancellationToken cancellationToken)
+    {
+        if (schema is { Length: 0 or > 256 } || table is { Length: 0 or > 256 })
+            throw new UserFacingException("schema and table, when given, take 1-256 characters.");
+        return ReadAsync(name, (provider, connection, transaction, token) =>
+        {
+            var catalog = new SchemaReader(provider, connection, transaction, token);
+            return table is null ? catalog.ListAsync(name, schema) : catalog.DescribeAsync(name, schema, table);
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="read"/> with the connection's provider in the read-only mode of its database, in a
+    /// transaction that is always rolled back, within 30 seconds.
+    /// </summary>
+    private async Task<T> ReadAsync<T>(string name,
+        Func<string, DbConnection, DbTransaction, CancellationToken, Task<T>> read, CancellationToken cancellationToken)
+    {
+        var profile = await store.GetAsync(name, cancellationToken);
+        await using var connection = ConnectionFactory.Create(profile, store.Unprotect(profile));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var token = timeout.Token;
+        await connection.OpenAsync(token);
+        await using var transaction = connection is SqliteConnection sqlite
+            ? sqlite.BeginTransaction(deferred: true)
+            : await connection.BeginTransactionAsync(token);
+        try
+        {
+            var readOnlyCommand = profile.Provider switch
+            {
+                "sqlite" => "PRAGMA query_only = ON",
+                "postgresql" => "SET TRANSACTION READ ONLY",
+                "oracle" => "SET TRANSACTION READ ONLY",
+                _ => null
+            };
+            if (readOnlyCommand is not null)
+            {
+                await using var setup = CreateCommand(connection, transaction, readOnlyCommand);
+                await setup.ExecuteNonQueryAsync(token);
+            }
+            return await read(profile.Provider, connection, transaction, token);
         }
         catch (InvalidOperationException exception) when (exception.Source == "Microsoft.Data.Sqlite")
         {
@@ -196,7 +223,7 @@ internal sealed class QueryService(ConnectionStore store)
     // ODP.NET's InitialLONGFetchSize setter finds an OracleCommand property by reflection: keep the
     // public properties when the app is trimmed (Native AOT), or the setter throws NullReferenceException.
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(OracleCommand))]
-    private static DbCommand CreateCommand(DbConnection connection, DbTransaction transaction, string sql)
+    internal static DbCommand CreateCommand(DbConnection connection, DbTransaction transaction, string sql)
     {
         var command = connection.CreateCommand();
         command.CommandText = sql;
@@ -216,7 +243,7 @@ internal sealed class QueryService(ConnectionStore store)
     // them, which on a large table can take far longer than the query itself. Cancel the command
     // first: the rows already read are the result, so errors from the cancelled command are expected.
     // SQLite discards the rest cheaply and needs no cancellation.
-    private static async Task CloseReaderAsync(DbCommand command, DbDataReader reader, bool exhausted)
+    internal static async Task CloseReaderAsync(DbCommand command, DbDataReader reader, bool exhausted)
     {
         var cancel = !exhausted && command is not SqliteCommand;
         if (cancel)
