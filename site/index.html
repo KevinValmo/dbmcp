@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>dbmcp — read-only access to your databases for AI agents, over MCP</title>
-  <meta name="description" content="A local MCP server for Windows, Linux and macOS that gives an AI agent read-only access to SQL Server, PostgreSQL, SQLite and Oracle: the schema, queries rolled back, changes only after you confirm, connection strings encrypted. A native executable, MIT license.">
+  <title>dbmcp — read-only queries and confirmed changes on your databases for AI agents, over MCP</title>
+  <meta name="description" content="A local MCP server for Windows, Linux and macOS that gives an AI agent access to SQL Server, PostgreSQL, SQLite and Oracle: the schema, read-only queries rolled back, changes to data only after you confirm and never DDL, connection strings encrypted. A native executable, MIT license.">
   <meta name="author" content="Kevin Valmorbida">
   <link rel="canonical" href="https://kevinvalmo.github.io/dbmcp/">
 
@@ -13,19 +13,19 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="dbmcp">
   <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="dbmcp — read-only access to your databases for AI agents">
-  <meta property="og:description" content="A local MCP server for Windows, Linux and macOS: SQL Server, PostgreSQL, SQLite and Oracle, connection strings encrypted, every query rolled back.">
+  <meta property="og:title" content="dbmcp — read-only queries and confirmed changes for AI agents">
+  <meta property="og:description" content="A local MCP server for Windows, Linux and macOS: SQL Server, PostgreSQL, SQLite and Oracle. Every query rolled back, changes to data only after you confirm, connection strings encrypted.">
   <meta property="og:url" content="https://kevinvalmo.github.io/dbmcp/">
   <meta property="og:image" content="https://kevinvalmo.github.io/dbmcp/og-image.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="dbmcp, MCP server for Windows, Linux and macOS: give your AI agent read-only access to your databases.">
+  <meta property="og:image:alt" content="dbmcp, MCP server for Windows, Linux and macOS: your AI agent reads your databases, and changes data only when you confirm.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="dbmcp — read-only access to your databases for AI agents">
-  <meta name="twitter:description" content="A local MCP server for Windows, Linux and macOS: SQL Server, PostgreSQL, SQLite and Oracle, connection strings encrypted, every query rolled back.">
+  <meta name="twitter:title" content="dbmcp — read-only queries and confirmed changes for AI agents">
+  <meta name="twitter:description" content="A local MCP server for Windows, Linux and macOS: SQL Server, PostgreSQL, SQLite and Oracle. Every query rolled back, changes to data only after you confirm, connection strings encrypted.">
   <meta name="twitter:image" content="https://kevinvalmo.github.io/dbmcp/og-image.png">
-  <meta name="twitter:image:alt" content="dbmcp, MCP server for Windows, Linux and macOS: give your AI agent read-only access to your databases.">
+  <meta name="twitter:image:alt" content="dbmcp, MCP server for Windows, Linux and macOS: your AI agent reads your databases, and changes data only when you confirm.">
 
   <meta name="theme-color" content="#F4F4F7">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -44,7 +44,7 @@
           "@type": "SoftwareApplication",
           "@id": "https://kevinvalmo.github.io/dbmcp/#app",
           "name": "dbmcp",
-          "description": "A local stdio MCP server that gives an AI agent read-only access to SQL Server, PostgreSQL, SQLite and Oracle databases: their schema, one SELECT per query in a transaction that is always rolled back, changes to data only when the user asks and confirms each one, and connection strings encrypted for the user.",
+          "description": "A local stdio MCP server that gives an AI agent access to SQL Server, PostgreSQL, SQLite and Oracle databases: their schema, one SELECT per query in a read-only transaction that is always rolled back, changes to data (one INSERT, UPDATE, DELETE or MERGE, never DDL) only when the user asks and confirms each one, and connection strings encrypted for the user.",
           "url": "https://kevinvalmo.github.io/dbmcp/",
           "applicationCategory": "DeveloperApplication",
           "operatingSystem": ["Windows", "Linux", "macOS"],
@@ -53,7 +53,7 @@
           "license": "https://opensource.org/license/mit",
           "isAccessibleForFree": true,
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
-          "keywords": ["MCP", "Model Context Protocol", "MCP server", "SQL Server", "PostgreSQL", "SQLite", "Oracle", "read-only", "AI agent", ".NET", "Native AOT"],
+          "keywords": ["MCP", "Model Context Protocol", "MCP server", "SQL Server", "PostgreSQL", "SQLite", "Oracle", "read-only", "MCP elicitation", "AI agent", ".NET", "Native AOT"],
           "sameAs": ["https://github.com/KevinValmo/dbmcp"],
           "author": { "@id": "https://kevinvalmo.github.io/#person" }
         },
@@ -90,6 +90,7 @@
     <nav class="nav" aria-label="Main">
       <a href="#databases">Databases</a>
       <a href="#tools">Tools</a>
+      <a href="#changes">Changes</a>
       <a href="#how">How it works</a>
       <a href="#download">Download</a>
       <a href="https://github.com/KevinValmo/dbmcp#readme">Docs</a>
@@ -100,8 +101,8 @@
   <main id="main">
     <section class="hero container" aria-labelledby="title">
       <p class="pill">MCP server for Windows, Linux and macOS · v@@VERSION@@</p>
-      <h1 id="title">Give your AI agent <span class="nowrap">read-only</span> access to your databases.</h1>
-      <p class="lead">SQL Server, PostgreSQL, SQLite and Oracle. dbmcp runs on your computer, keeps connection strings encrypted and rolls back every query. It changes data only when you ask, after you confirm.</p>
+      <h1 id="title">Your AI agent reads your databases, and changes data only when <span class="nowrap">you confirm.</span></h1>
+      <p class="lead">SQL Server, PostgreSQL, SQLite and Oracle. dbmcp runs on your computer, keeps connection strings encrypted and rolls back every query. Changes are one INSERT, UPDATE, DELETE or MERGE at a time, on connections you allow to write. DDL is always refused.</p>
       <div class="actions">
         <a class="button button-primary" href="#download">Download <span>Windows · Linux · macOS</span></a>
         <a class="button button-secondary" href="https://github.com/KevinValmo/dbmcp#readme">Read the docs</a>
@@ -208,7 +209,7 @@
               </tr>
               <tr>
                 <th scope="row">execute</th>
-                <td>Runs one INSERT, UPDATE, DELETE or MERGE on a connection you allowed to write, and commits only after you confirm it in your client.</td>
+                <td>Runs one INSERT, UPDATE, DELETE or MERGE on a connection you allowed to write, and commits only after you confirm it in your client. Refuses DDL.</td>
                 <td><span class="access access-write">Changes data</span></td>
               </tr>
               <tr>
@@ -235,6 +236,26 @@
           </table>
         </div>
       </div>
+    </section>
+
+    <section class="section container" id="changes" aria-labelledby="changes-title">
+      <h2 id="changes-title">Changes only when you confirm</h2>
+      <p class="section-intro">execute changes data with one INSERT, UPDATE, DELETE or MERGE, and only when all three hold. It refuses DDL (CREATE, ALTER, DROP, TRUNCATE), SELECT … INTO, procedures, transaction control and administrative commands.</p>
+      <ol class="steps">
+        <li class="card">
+          <h3>A connection allowed to write</h3>
+          <p>Writes are off by default. You turn them on for one connection with allowWrites, which needs an account you declared read-write, or SQLite:</p>
+<pre class="snippet" tabindex="0"><code>DbMcp add shop --provider postgresql --account-privileges read-write --allow-writes</code></pre>
+        </li>
+        <li class="card">
+          <h3>A client that asks you</h3>
+          <p>dbmcp asks you directly, through MCP elicitation, not the model. In a client without elicitation it refuses to write.</p>
+        </li>
+        <li class="card">
+          <h3>Your confirmation</h3>
+          <p>You see the SQL, the parameters and the rows affected. dbmcp commits only if you tick Commit and accept; if you decline, or do not answer within 2 minutes, it rolls back.</p>
+        </li>
+      </ol>
     </section>
 
     <section class="section container" id="how" aria-labelledby="how-title">
