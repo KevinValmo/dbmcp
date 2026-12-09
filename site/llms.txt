@@ -21,6 +21,20 @@ MCP configuration for VS Code (`.vscode/mcp.json`):
 }
 ```
 
+Or, with the .NET SDK 10 or later, from NuGet with nothing to download: `dnx` fetches the package [DbMcp](https://www.nuget.org/packages/DbMcp) for the system, the same Native AOT executable, and runs it. In a terminal, arguments for dbmcp go after `--`, as in `dnx DbMcp@@@VERSION@@ --yes -- add <name> --provider <provider>`. The MCP Registry lists it as `io.github.KevinValmo/dbmcp`.
+
+```json
+{
+  "servers": {
+    "dbmcp": {
+      "type": "stdio",
+      "command": "dnx",
+      "args": ["DbMcp@@@VERSION@@", "--yes"]
+    }
+  }
+}
+```
+
 Things to know when using it:
 
 - Tools: `configure_connection`, `list_connections`, `test_connection`, `describe`, `query`, `execute`, `remove_connection`. `describe` reads the schema, `query` reads data, `execute` changes it.

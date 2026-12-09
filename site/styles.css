@@ -632,7 +632,9 @@ pre {
 }
 
 .download-meta a,
-.download-meta a:hover {
+.download-meta a:hover,
+.download-note a,
+.download-note a:hover {
   color: var(--on-accent);
 }
 

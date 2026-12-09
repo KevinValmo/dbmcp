@@ -273,6 +273,12 @@
   "command": "C:\\Tools\\dbmcp\\DbMcp.exe"
 }</code></pre>
           <p class="small">On Linux and macOS, the path of DbMcp, such as /opt/dbmcp/DbMcp.</p>
+          <p class="small">With the .NET SDK 10 or later, skip the download: dnx fetches the same executable from NuGet.</p>
+<pre class="snippet" tabindex="0"><code>"dbmcp": {
+  "type": "stdio",
+  "command": "dnx",
+  "args": ["DbMcp@@@VERSION@@", "--yes"]
+}</code></pre>
         </li>
         <li class="card">
           <h3>Save a connection</h3>
@@ -310,7 +316,7 @@
             <p class="checksum"><span>SHA-256</span> <code>@@MAC_SHA256@@</code></p>
           </article>
         </div>
-        <p class="download-note">Built and tested by GitHub Actions on each system, from the tagged commit. The checksums are also in the SHA256SUMS file of the release.</p>
+        <p class="download-note">Built and tested by GitHub Actions on each system, from the tagged commit. The checksums are also in the SHA256SUMS file of the release. The same executables are on <a href="https://www.nuget.org/packages/DbMcp/@@VERSION@@">NuGet</a>, for dnx.</p>
       </div>
     </section>
   </main>
