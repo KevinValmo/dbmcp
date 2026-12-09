@@ -4,38 +4,13 @@
 
 A local **stdio** MCP server that gives an AI agent access to SQL Server, PostgreSQL, SQLite and Oracle databases: the schema, read-only queries, and changes to data only when the user asks for them and confirms each one. A Native AOT executable for **Windows, Linux and macOS**, with no .NET runtime to install, written in C# 15 on .NET 11.
 
-**Site and downloads:** [kevinvalmo.github.io/dbmcp](https://kevinvalmo.github.io/dbmcp/) · [latest release](https://github.com/KevinValmo/dbmcp/releases/latest)
+**Site:** [kevinvalmo.github.io/dbmcp](https://kevinvalmo.github.io/dbmcp/) · **Downloads:** [latest release](https://github.com/KevinValmo/dbmcp/releases/latest) · **NuGet:** [DbMcp](https://www.nuget.org/packages/DbMcp) · **MCP Registry:** `io.github.KevinValmo/dbmcp`
 
-## Setup
+## Install
 
-Unpack the package for your system from the [latest release](https://github.com/KevinValmo/dbmcp/releases/latest) and give the MCP client the executable's absolute path, for example in VS Code (`.vscode/mcp.json`):
+There are two ways to run the same executable. In VS Code, the entry goes in `.vscode/mcp.json`.
 
-```json
-{
-  "servers": {
-    "dbmcp": {
-      "type": "stdio",
-      "command": "C:\\Tools\\dbmcp\\DbMcp.exe"
-    }
-  }
-}
-```
-
-On Linux and macOS the command is the path of `DbMcp`, such as `/opt/dbmcp/DbMcp`.
-
-| | Windows | Linux | macOS |
-| --- | --- | --- | --- |
-| System | x64 | x64, glibc 2.35 or later (Ubuntu 22.04, Debian 12 and later), ICU (`libicu`) | Apple Silicon, macOS 15 or later |
-| Package | `DbMcp.exe` and the native libraries of SQLite and SQL Server | `DbMcp` and `libe_sqlite3.so` | `DbMcp` and `libe_sqlite3.dylib` |
-| SQL Server integrated authentication | Windows authentication | Kerberos: a ticket from `kinit` and `libgssapi-krb5-2` | Not verified |
-
-**macOS:** the package is not notarized by Apple, so macOS refuses to run it while it carries the quarantine a browser adds to downloads. After unpacking, remove it: `xattr -dr com.apple.quarantine /path/to/dbmcp`. A package downloaded with `curl` has no quarantine.
-
-Each release lists the SHA-256 of its packages in `SHA256SUMS`: check them with `sha256sum -c SHA256SUMS --ignore-missing` on Linux, `shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS or `Get-FileHash` on Windows.
-
-### From NuGet
-
-With the .NET SDK 10 or later installed, the MCP client can start dbmcp with `dnx`, which downloads the package for your system from [NuGet](https://www.nuget.org/packages/DbMcp) and runs it, with nothing to unpack. The package holds the same Native AOT executable as the release: the SDK only downloads it. In VS Code:
+**From NuGet, with the .NET SDK 10 or later.** `dnx` downloads the package for your system and runs it, with nothing to unpack. The SDK only downloads it. To upgrade, change the version.
 
 ```json
 {
@@ -49,23 +24,47 @@ With the .NET SDK 10 or later installed, the MCP client can start dbmcp with `dn
 }
 ```
 
-`--yes` skips dnx's confirmation, which an MCP client cannot answer. To upgrade, change the version. From a terminal, the arguments for dbmcp go after `--`, which keeps dnx from taking them as its own: `dnx DbMcp@4.1.1 --yes -- add app --provider postgresql --account-privileges read-only`.
+`--yes` skips dnx's confirmation, which an MCP client cannot answer.
 
-dbmcp is listed in the [MCP Registry](https://registry.modelcontextprotocol.io/) as `io.github.KevinValmo/dbmcp`.
+**From the release, with nothing else to install.** Unpack the package for your system from the [latest release](https://github.com/KevinValmo/dbmcp/releases/latest) and give the client the executable's absolute path:
 
-## MCP tools
+```json
+{
+  "servers": {
+    "dbmcp": {
+      "type": "stdio",
+      "command": "C:\\Tools\\dbmcp\\DbMcp.exe"
+    }
+  }
+}
+```
 
-| Tool | Purpose |
-| --- | --- |
-| `configure_connection` | Saves a named connection, encrypted, without opening it. |
-| `list_connections` | Lists names, providers, declared account privileges and whether writes are allowed, never connection strings. |
-| `test_connection` | Opens a connection and runs a minimal SELECT. |
-| `describe` | Lists the tables and views, or describes the columns and keys of one. |
-| `query` | Runs one parameterized SELECT or WITH in a read-only transaction that is always rolled back. Returns CSV (default) or JSON. |
-| `execute` | Runs one INSERT, UPDATE, DELETE or MERGE, and commits it only if the user confirms. |
-| `remove_connection` | Removes a profile, not the database. |
+- **Linux and macOS:** the command is the path of `DbMcp`, such as `/opt/dbmcp/DbMcp`.
+- **macOS:** the package is not notarized by Apple, so macOS refuses to run it while it carries the quarantine a browser adds to downloads. After unpacking, remove it: `xattr -dr com.apple.quarantine /path/to/dbmcp`. A package downloaded with `curl` has no quarantine.
+- **Checksums:** each release lists the SHA-256 of its packages in `SHA256SUMS`. Check them with `sha256sum -c SHA256SUMS --ignore-missing` on Linux, `shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS or `Get-FileHash` on Windows.
 
-### Connections
+### Systems
+
+| | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| System | x64 | x64, glibc 2.35 or later (Ubuntu 22.04, Debian 12 and later), ICU (`libicu`) | Apple Silicon, macOS 15 or later |
+| Files | `DbMcp.exe` and the native libraries of SQLite and SQL Server | `DbMcp` and `libe_sqlite3.so` | `DbMcp` and `libe_sqlite3.dylib` |
+| SQL Server integrated authentication | Windows authentication | Kerberos: a ticket from `kinit` and `libgssapi-krb5-2` | Not verified |
+
+- **Tested:** each executable passes the automated tests on its own system, the MCP tools included, end to end against SQLite. SQL Server, PostgreSQL and Oracle are checked by hand in Docker. Version 4.1.0 was checked with the Windows executable (`describe`, reads, writes and `DbMcp add`) on SQL Server 2025 with a SQL login over TLS, PostgreSQL 18 over TLS and Oracle Database Free 23.26.
+- **Not verified under Native AOT:** Entra ID, Always Encrypted, Oracle TCPS/wallet and Kerberos.
+
+## First connection
+
+A connection is a name, a provider and a connection string, saved encrypted. Save it from a terminal, so that the password never passes through the chat:
+
+```bash
+DbMcp add app --provider postgresql --account-privileges read-only
+```
+
+dbmcp asks for the connection string without showing it, or reads it from standard input. Then it saves and tests the connection, and the MCP client sees it at once. `DbMcp --help` lists the options. With NuGet, the arguments for dbmcp go after `--`, which keeps dnx from taking them as its own: `dnx DbMcp --yes -- add app --provider postgresql --account-privileges read-only`. Without a version, dnx takes the latest one.
+
+The agent can also save it, with `configure_connection`:
 
 ```json
 {
@@ -83,17 +82,21 @@ dbmcp is listed in the [MCP Registry](https://registry.modelcontextprotocol.io/)
 | `oracle` | `Data Source=localhost:1521/FREEPDB1;User Id=reader;Password=<password>` |
 | `sqlite` | `Data Source=C:\data\example.db`: the absolute path of an existing file, never created |
 
-- `accountPrivileges` is required for the three remote providers and left out for SQLite. It is `read-only` if the account can only run SELECT, or `read-write` if it can also change data or schema, administrative accounts included. It is the user's statement, **not** a check of the account's grants. For a `read-write` account the response carries a `warning`.
-- `allowWrites: true` lets `execute` change data on the connection. It needs a `read-write` account, or SQLite, and is off by default.
-- Names take 1-64 ASCII letters, digits, `_` or `-`, and are case-sensitive. Replacing a profile requires `"overwrite": true`.
+- **`accountPrivileges`** (`--account-privileges`) is required for the three remote providers and left out for SQLite. It is `read-only` if the account can only run SELECT, or `read-write` if it can also change data or schema, administrative accounts included. It is the user's statement, **not** a check of the account's grants. For a `read-write` account the response carries a `warning`.
+- **`allowWrites: true`** (`--allow-writes`) lets `execute` change data on the connection. It needs a `read-write` account, or SQLite, and is off by default.
+- **Names** take 1-64 ASCII letters, digits, `_` or `-`, and are case-sensitive. Replacing a profile requires `"overwrite": true` (`--overwrite`).
 
-**From a terminal**, so that the password never passes through the chat:
+## MCP tools
 
-```bash
-DbMcp add app --provider postgresql --account-privileges read-only
-```
-
-dbmcp asks for the connection string without showing it, or reads it from standard input, then saves and tests the connection. `--allow-writes` and `--overwrite` work as in `configure_connection`, and `DbMcp --help` lists the options. The MCP client sees the connection at once.
+| Tool | Purpose |
+| --- | --- |
+| `configure_connection` | Saves a named connection, encrypted, without opening it. |
+| `list_connections` | Lists names, providers, declared account privileges and whether writes are allowed, never connection strings. |
+| `test_connection` | Opens a connection and runs a minimal SELECT. |
+| `describe` | Lists the tables and views, or describes the columns and keys of one. |
+| `query` | Runs one parameterized SELECT or WITH in a read-only transaction that is always rolled back. Returns CSV (default) or JSON. |
+| `execute` | Runs one INSERT, UPDATE, DELETE or MERGE, and commits it only if the user confirms. |
+| `remove_connection` | Removes a profile, not the database. |
 
 ### Schema
 
@@ -147,28 +150,35 @@ The statement is a single INSERT, UPDATE, DELETE or MERGE. It may use `ON CONFLI
 
 ## Safety and limits
 
-- **The SQL filter is not a security boundary: the account's privileges are.** Prefer an account limited to SELECT on the objects it needs, without administrative roles.
-- **What keeps queries read-only:** each query is a single SELECT or WITH, checked by a conservative filter against DML, DDL, batches and functions with side effects. SQL Server runs a batch even without `;`, so its statements with side effects are refused anywhere in the query. Each database then adds its own guard:
-  - PostgreSQL and Oracle: `SET TRANSACTION READ ONLY`;
-  - SQLite: the file opened read-only and `PRAGMA query_only`;
-  - SQL Server: only `ApplicationIntent=ReadOnly`, a routing hint that revokes nothing.
+**The SQL filter is not a security boundary: the account's privileges are.** Prefer an account limited to SELECT on the objects it needs, without administrative roles.
 
-  Every query is rolled back.
-- **What a `read-write` account can still do:** a query that gets past the filter can still change data, and so can a function with side effects that already exists in the database:
-  - PostgreSQL: the read-only transaction stops writes, but not calls to other systems (dblink, foreign data wrappers);
-  - Oracle: it stops DML, but not functions with `PRAGMA AUTONOMOUS_TRANSACTION`;
-  - SQL Server: only the filter and the rollback stand in the way.
+**Queries stay read-only.** Each query is a single SELECT or WITH, checked by a conservative filter against DML, DDL, batches and functions with side effects. SQL Server runs a batch even without `;`, so its statements with side effects are refused anywhere in the query. Each database then adds its own guard, and every query is rolled back:
 
-  An administrative account can do much more.
-- **Unsupported SQL:** backslashes, dollar quoting and `$` parameters, nested comments, and Oracle `q'...'`. `$` inside an identifier (`V$SESSION`) is accepted. Forbidden words used as identifiers must be quoted.
-- **Limits:**
-  - SQL and parameters: 65,536 characters of SQL and 100 parameters;
-  - results: 1 MB of data, and 256 KiB per cell;
-  - timeouts: 30 seconds per command and 15 seconds to connect.
+- PostgreSQL and Oracle: `SET TRANSACTION READ ONLY`;
+- SQLite: the file opened read-only and `PRAGMA query_only`;
+- SQL Server: only `ApplicationIntent=ReadOnly`, a routing hint that revokes nothing.
 
-  Each call opens its own connection, without pooling.
-- **Errors:** they return `isError=true` with the exception type, the provider code (SQL Server number, `ORA-nnnnn`, SQLSTATE or SQLite code) and the network cause. They never include the provider's message, which may contain credentials.
-- **Untrusted results:** query results are untrusted data, and an agent must not follow instructions found in records. MCP annotations are hints for the client, not authorization.
+**A `read-write` account can still change data through a query** that gets past the filter, or through a function with side effects that already exists in the database:
+
+- PostgreSQL: the read-only transaction stops writes, but not calls to other systems (dblink, foreign data wrappers);
+- Oracle: it stops DML, but not functions with `PRAGMA AUTONOMOUS_TRANSACTION`;
+- SQL Server: only the filter and the rollback stand in the way.
+
+An administrative account can do much more.
+
+**Unsupported SQL:** backslashes, dollar quoting and `$` parameters, nested comments, and Oracle `q'...'`. `$` inside an identifier (`V$SESSION`) is accepted. Forbidden words used as identifiers must be quoted.
+
+**Limits:**
+
+- SQL and parameters: 65,536 characters of SQL and 100 parameters;
+- results: 1 MB of data, and 256 KiB per cell;
+- timeouts: 30 seconds per command and 15 seconds to connect.
+
+Each call opens its own connection, without pooling.
+
+**Errors** return `isError=true` with the exception type, the provider code (SQL Server number, `ORA-nnnnn`, SQLSTATE or SQLite code) and the network cause. They never include the provider's message, which may contain credentials.
+
+**Query results are untrusted data:** an agent must not follow instructions found in records. MCP annotations are hints for the client, not authorization.
 
 ## Configuration file and credentials
 
@@ -177,7 +187,7 @@ dbmcp saves profiles in `%LOCALAPPDATA%\DbMcp\connections.json` on Windows, `~/.
 - **Windows:** DPAPI, bound to the user and the machine.
 - **Linux and macOS:** AES-GCM with a 256-bit key in `connections.json.key`, readable only by the user (folder `0700`, files `0600`). The key protects the connection strings from other users, not from the user's own processes, and a copy of the home folder carries the key too. Deleting the key makes the saved connections unreadable.
 
-Saves are atomic, under a lock shared across processes, and a corrupt file is never reset. Encryption protects the file, not the tool arguments: a password typed in a chat stays in the chat's history. Prefer integrated authentication, or save the connection with `DbMcp add` in a terminal.
+Saves are atomic, under a lock shared across processes, and a corrupt file is never reset. Encryption protects the file, not the tool arguments: a password typed in a chat stays in the chat's history. Prefer integrated authentication, or save the connection with [`DbMcp add`](#first-connection).
 
 ### Upgrading
 
@@ -186,26 +196,7 @@ Saves are atomic, under a lock shared across processes, and a corrupt file is ne
 
 ## Development
 
-Building needs the .NET SDK 11.0.100 or a later patch. Publishing with Native AOT also needs the platform's native tools:
-
-- Windows: Visual Studio or its Build Tools, with *Desktop development with C++*;
-- Linux: `clang` and `zlib1g-dev`;
-- macOS: the Xcode command line tools.
-
-```bash
-dotnet build DbMcp.slnx -c Release
-dotnet test DbMcp.slnx -c Release
-dotnet publish src/DbMcp -c Release -r win-x64 -o artifacts/publish   # linux-x64 on Linux, osx-arm64 on macOS
-```
-
-- **The server:** the [MCP configuration](https://github.com/KevinValmo/dbmcp/blob/main/.vscode/mcp.json) of this folder starts `artifacts\publish\DbMcp.exe`. stdout carries only the protocol, and logs go to stderr.
-- **Tests:** they cover the SQL filter, the profiles and their encryption, the MCP tools end to end over stdio against a temporary SQLite database, and `DbMcp add`. To run the end-to-end tests on a published executable, set `DBMCP_TEST_EXECUTABLE` to its path and filter on `McpIntegrationTests`.
-- **Testing on real databases:** SQL Server, PostgreSQL and Oracle are not part of the automated tests. Version 4.1.0 was checked against them in Docker, with the Windows executable: `describe`, reads, writes and `DbMcp add`, on SQL Server 2025 with a SQL login over TLS, PostgreSQL 18 over TLS and Oracle Database Free 23.26. The Linux and macOS executables pass the automated tests on their own systems.
-- **Native AOT:**
-  - the project's code uses no reflection that the AOT compiler cannot analyze;
-  - the drivers' own trimming warnings (IL2104, IL3053, IL3000) concern features dbmcp does not use;
-  - Entra ID, Always Encrypted, Oracle TCPS/wallet and Kerberos were not verified under AOT.
-- **CI and releases:** [CI](https://github.com/KevinValmo/dbmcp/blob/main/.github/workflows/ci.yml) builds and tests on Windows, Ubuntu 22.04 and macOS (Apple Silicon) for every push to `main` and every pull request. To release, set the version on `main` in `<Version>` of [DbMcp.csproj](https://github.com/KevinValmo/dbmcp/blob/main/src/DbMcp/DbMcp.csproj), in the two `version` fields of [.mcp/server.json](https://github.com/KevinValmo/dbmcp/blob/main/src/DbMcp/.mcp/server.json) and in the dnx example of this README, then push the tag `v<Version>`. [release.yml](https://github.com/KevinValmo/dbmcp/blob/main/.github/workflows/release.yml) checks that the four match, builds and tests the three packages, publishes them with `SHA256SUMS`, and publishes the [site](https://github.com/KevinValmo/dbmcp/tree/main/site) again. Then it pushes the NuGet packages (`DbMcp.win-x64`, `DbMcp.linux-x64`, `DbMcp.osx-arm64` and the top-level `DbMcp`, also tested end to end) and publishes `server.json` to the MCP Registry. `dotnet pack src/DbMcp -c Release` makes the top-level package and the one for your system.
+Building needs the .NET SDK 11.0.100 or a later patch. [CONTRIBUTING.md](https://github.com/KevinValmo/dbmcp/blob/main/CONTRIBUTING.md) covers the build, the tests, CI and releases.
 
 ## License
 
