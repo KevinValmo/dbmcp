@@ -30,13 +30,13 @@ The tests cover:
 
 To run the end-to-end tests on a published executable, set `DBMCP_TEST_EXECUTABLE` to its path and filter on `McpIntegrationTests`.
 
-SQL Server, PostgreSQL and Oracle are not part of the automated tests: releases are checked against them by hand, in Docker. The README says which version was checked last, and on which databases.
+SQL Server, PostgreSQL and Oracle are not part of the automated tests: they are checked by hand, in Docker. The last check was on 4.1.0, whose server code 4.1.1 keeps. The Windows executable ran `describe`, reads, writes and `DbMcp add` on SQL Server 2025 with a SQL login over TLS, PostgreSQL 18 over TLS and Oracle Database Free 23.26.
 
 ## Native AOT
 
 - The project's code uses no reflection that the AOT compiler cannot analyze.
 - The drivers' own trimming warnings (IL2104, IL3053, IL3000) concern features dbmcp does not use. They stay visible but do not fail the publish.
-- The features not verified under AOT are listed in the README.
+- Not verified under AOT: Entra ID, Always Encrypted, Oracle TCPS/wallet, and SQL Server integrated authentication on Linux (Kerberos, with a ticket from `kinit` and `libgssapi-krb5-2`) and on macOS.
 
 ## CI
 

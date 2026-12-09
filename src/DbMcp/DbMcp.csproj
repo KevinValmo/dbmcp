@@ -12,7 +12,7 @@
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <!-- The drivers' own warnings: one per package for SqlClient, ODP.NET and ConfigurationManager
          (IL2104, IL3053) and ODP.NET's uses of Assembly.Location (IL3000). They concern features dbmcp
-         does not use; the README lists what was verified. They stay visible but do not fail the publish. -->
+         does not use; CONTRIBUTING.md lists what was verified. They stay visible but do not fail the publish. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053;IL3000</WarningsNotAsErrors>
   </PropertyGroup>
   <!-- NuGet: the same Native AOT executable as a .NET tool, which dnx runs with no .NET runtime and which the MCP Registry
