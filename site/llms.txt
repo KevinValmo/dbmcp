@@ -49,7 +49,9 @@ Things to know when using it:
 ## Docs
 
 - [README](https://raw.githubusercontent.com/KevinValmo/dbmcp/main/README.md): the whole documentation, as Markdown
-- [MCP tools](https://github.com/KevinValmo/dbmcp#mcp-tools): the seven tools, connections, the schema, queries and changes
+- [Install](https://github.com/KevinValmo/dbmcp#install): from NuGet with dnx or from the release, and the supported systems
+- [First connection](https://github.com/KevinValmo/dbmcp#first-connection): providers, connection strings, account privileges and writes
+- [MCP tools](https://github.com/KevinValmo/dbmcp#mcp-tools): the seven tools, the schema, queries and changes
 - [Response format](https://github.com/KevinValmo/dbmcp#response-format): CSV and JSON, and the types that need a conversion in SQL
 - [Configuration file and credentials](https://github.com/KevinValmo/dbmcp#configuration-file-and-credentials): where connections are saved and how they are encrypted
 - [Safety and limits](https://github.com/KevinValmo/dbmcp#safety-and-limits): what is refused, and what a read-write account can still do
