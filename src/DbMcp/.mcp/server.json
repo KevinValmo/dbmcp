@@ -12,7 +12,6 @@
   "packages": [
     {
       "registryType": "nuget",
-      "registryBaseUrl": "https://api.nuget.org",
       "identifier": "DbMcp",
       "version": "4.1.1",
       "transport": {
