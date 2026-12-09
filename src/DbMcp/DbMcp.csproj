@@ -1,15 +1,44 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <Version>4.1.0</Version>
+    <!-- The release version. .mcp/server.json repeats it twice and the dnx example of the README once: release.yml
+         checks that they match. -->
+    <Version>4.1.1</Version>
     <!-- Native AOT: publish a native executable (needs the MSVC build tools on Windows, clang and zlib on Linux). It also runs the trimming,
          AOT and single-file analyzers on our code during build, where warnings are errors. -->
     <PublishAot>true</PublishAot>
+    <!-- The native debug symbols (.pdb, .dbg, .dSYM: 170 MB on Windows) stay in bin/.../native, out of the publish
+         folder and so out of the release packages and the NuGet packages. -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <!-- The drivers' own warnings: one per package for SqlClient, ODP.NET and ConfigurationManager
          (IL2104, IL3053) and ODP.NET's uses of Assembly.Location (IL3000). They concern features dbmcp
          does not use; the README lists what was verified. They stay visible but do not fail the publish. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053;IL3000</WarningsNotAsErrors>
   </PropertyGroup>
+  <!-- NuGet: the same Native AOT executable as a .NET tool, which dnx runs with no .NET runtime and which the MCP Registry
+       lists. "dotnet pack" makes the top-level package DbMcp, which points to the three packages DbMcp.<rid> and carries
+       the README and .mcp/server.json, and the package of the system it runs on: Native AOT builds each one on its own. -->
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>DbMcp</ToolCommandName>
+    <RuntimeIdentifiers>win-x64;linux-x64;osx-arm64</RuntimeIdentifiers>
+    <ToolPackageRuntimeIdentifiers>$(RuntimeIdentifiers)</ToolPackageRuntimeIdentifiers>
+    <PackageId>DbMcp</PackageId>
+    <PackageType>McpServer</PackageType>
+    <Authors>Kevin Valmorbida</Authors>
+    <Description>A local stdio MCP server for SQL Server, PostgreSQL, SQLite and Oracle: the schema, read-only queries, and changes to data only when the user confirms each one. Native AOT, no .NET runtime to install.</Description>
+    <PackageTags>mcp;mcp-server;sql;sqlserver;postgresql;sqlite;oracle;database</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://kevinvalmo.github.io/dbmcp/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/KevinValmo/dbmcp</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The README carries the "mcp-name" line with which the MCP Registry checks that the package is this server's. -->
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+    <None Include=".mcp\server.json" Pack="true" PackagePath="\.mcp\" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />

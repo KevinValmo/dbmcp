@@ -1,5 +1,7 @@
 # dbmcp
 
+<!-- mcp-name: io.github.KevinValmo/dbmcp -->
+
 A local **stdio** MCP server that gives an AI agent access to SQL Server, PostgreSQL, SQLite and Oracle databases: the schema, read-only queries, and changes to data only when the user asks for them and confirms each one. A Native AOT executable for **Windows, Linux and macOS**, with no .NET runtime to install, written in C# 15 on .NET 11.
 
 **Site and downloads:** [kevinvalmo.github.io/dbmcp](https://kevinvalmo.github.io/dbmcp/) · [latest release](https://github.com/KevinValmo/dbmcp/releases/latest)
@@ -30,6 +32,26 @@ On Linux and macOS the command is the path of `DbMcp`, such as `/opt/dbmcp/DbMcp
 **macOS:** the package is not notarized by Apple, so macOS refuses to run it while it carries the quarantine a browser adds to downloads. After unpacking, remove it: `xattr -dr com.apple.quarantine /path/to/dbmcp`. A package downloaded with `curl` has no quarantine.
 
 Each release lists the SHA-256 of its packages in `SHA256SUMS`: check them with `sha256sum -c SHA256SUMS --ignore-missing` on Linux, `shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS or `Get-FileHash` on Windows.
+
+### From NuGet
+
+With the .NET SDK 10 or later installed, the MCP client can start dbmcp with `dnx`, which downloads the package for your system from [NuGet](https://www.nuget.org/packages/DbMcp) and runs it, with nothing to unpack. The package holds the same Native AOT executable as the release: the SDK only downloads it. In VS Code:
+
+```json
+{
+  "servers": {
+    "dbmcp": {
+      "type": "stdio",
+      "command": "dnx",
+      "args": ["DbMcp@4.1.1", "--yes"]
+    }
+  }
+}
+```
+
+`--yes` skips dnx's confirmation, which an MCP client cannot answer. To upgrade, change the version. From a terminal, the arguments for dbmcp go after `--`, which keeps dnx from taking them as its own: `dnx DbMcp@4.1.1 --yes -- add app --provider postgresql --account-privileges read-only`.
+
+dbmcp is listed in the [MCP Registry](https://registry.modelcontextprotocol.io/) as `io.github.KevinValmo/dbmcp`.
 
 ## MCP tools
 
@@ -176,15 +198,15 @@ dotnet test DbMcp.slnx -c Release
 dotnet publish src/DbMcp -c Release -r win-x64 -o artifacts/publish   # linux-x64 on Linux, osx-arm64 on macOS
 ```
 
-- **The server:** the [MCP configuration](.vscode/mcp.json) of this folder starts `artifacts\publish\DbMcp.exe`. stdout carries only the protocol, and logs go to stderr.
+- **The server:** the [MCP configuration](https://github.com/KevinValmo/dbmcp/blob/main/.vscode/mcp.json) of this folder starts `artifacts\publish\DbMcp.exe`. stdout carries only the protocol, and logs go to stderr.
 - **Tests:** they cover the SQL filter, the profiles and their encryption, the MCP tools end to end over stdio against a temporary SQLite database, and `DbMcp add`. To run the end-to-end tests on a published executable, set `DBMCP_TEST_EXECUTABLE` to its path and filter on `McpIntegrationTests`.
 - **Testing on real databases:** SQL Server, PostgreSQL and Oracle are not part of the automated tests. Version 4.1.0 was checked against them in Docker, with the Windows executable: `describe`, reads, writes and `DbMcp add`, on SQL Server 2025 with a SQL login over TLS, PostgreSQL 18 over TLS and Oracle Database Free 23.26. The Linux and macOS executables pass the automated tests on their own systems.
 - **Native AOT:**
   - the project's code uses no reflection that the AOT compiler cannot analyze;
   - the drivers' own trimming warnings (IL2104, IL3053, IL3000) concern features dbmcp does not use;
   - Entra ID, Always Encrypted, Oracle TCPS/wallet and Kerberos were not verified under AOT.
-- **CI and releases:** [CI](.github/workflows/ci.yml) builds and tests on Windows, Ubuntu 22.04 and macOS (Apple Silicon) for every push to `main` and every pull request. To release, set `<Version>` in [DbMcp.csproj](src/DbMcp/DbMcp.csproj) on `main` and push the tag `v<Version>`. [release.yml](.github/workflows/release.yml) then builds and tests the three packages, publishes them with `SHA256SUMS`, and publishes the [site](site) again.
+- **CI and releases:** [CI](https://github.com/KevinValmo/dbmcp/blob/main/.github/workflows/ci.yml) builds and tests on Windows, Ubuntu 22.04 and macOS (Apple Silicon) for every push to `main` and every pull request. To release, set the version on `main` in `<Version>` of [DbMcp.csproj](https://github.com/KevinValmo/dbmcp/blob/main/src/DbMcp/DbMcp.csproj), in the two `version` fields of [.mcp/server.json](https://github.com/KevinValmo/dbmcp/blob/main/src/DbMcp/.mcp/server.json) and in the dnx example of this README, then push the tag `v<Version>`. [release.yml](https://github.com/KevinValmo/dbmcp/blob/main/.github/workflows/release.yml) checks that the four match, builds and tests the three packages, publishes them with `SHA256SUMS`, and publishes the [site](https://github.com/KevinValmo/dbmcp/tree/main/site) again. Then it pushes the NuGet packages (`DbMcp.win-x64`, `DbMcp.linux-x64`, `DbMcp.osx-arm64` and the top-level `DbMcp`, also tested end to end) and publishes `server.json` to the MCP Registry. `dotnet pack src/DbMcp -c Release` makes the top-level package and the one for your system.
 
 ## License
 
-[MIT](LICENSE) © 2026 [Kevin Valmorbida](https://kevinvalmo.github.io/). Also by the author: [Function Injection](https://kevinvalmo.github.io/function-injection/), every operation of a .NET application as a function.
+[MIT](https://github.com/KevinValmo/dbmcp/blob/main/LICENSE) © 2026 [Kevin Valmorbida](https://kevinvalmo.github.io/). Also by the author: [Function Injection](https://kevinvalmo.github.io/function-injection/), every operation of a .NET application as a function.

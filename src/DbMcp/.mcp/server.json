@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.KevinValmo/dbmcp",
+  "title": "dbmcp",
+  "description": "SQL Server, PostgreSQL, SQLite and Oracle: schema, read-only queries, changes only on confirmation",
+  "version": "4.1.1",
+  "websiteUrl": "https://kevinvalmo.github.io/dbmcp/",
+  "repository": {
+    "url": "https://github.com/KevinValmo/dbmcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "nuget",
+      "registryBaseUrl": "https://api.nuget.org",
+      "identifier": "DbMcp",
+      "version": "4.1.1",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
