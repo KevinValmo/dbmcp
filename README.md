@@ -2,6 +2,8 @@
 
 <!-- mcp-name: io.github.KevinValmo/dbmcp -->
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/kevinvalmo-dbmcp-tu2p26?v=35f772deca008a7b0e1e8f426e5498f3)](https://m8ven.ai/mcp/kevinvalmo-dbmcp-tu2p26?s=readme)
+
 An MCP server that lets an AI agent work with SQL Server, PostgreSQL, SQLite and Oracle databases: it reads the schema, runs read-only queries, and changes data only when you ask for it and confirm each change. A native executable for Windows, Linux and macOS, with no .NET runtime to install.
 
 [Site](https://kevinvalmo.github.io/dbmcp/) · [Releases](https://github.com/KevinValmo/dbmcp/releases/latest) · [NuGet](https://www.nuget.org/packages/DbMcp)
