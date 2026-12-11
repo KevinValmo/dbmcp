@@ -46,6 +46,9 @@ public sealed class McpIntegrationTests : IAsyncLifetime
         Assert.Contains(tools, tool => tool.Name == "query");
         Assert.True(Assert.Single(tools, tool => tool.Name == "describe").ProtocolTool.Annotations?.ReadOnlyHint);
         Assert.True(Assert.Single(tools, tool => tool.Name == "execute").ProtocolTool.Annotations?.DestructiveHint);
+        Assert.All(tools, tool => Assert.True(tool.ProtocolTool.Annotations is
+            { ReadOnlyHint: not null, DestructiveHint: not null, IdempotentHint: not null, OpenWorldHint: not null },
+            $"{tool.Name} does not declare all four hints."));
         await ConfigureAsync();
         Success(await CallAsync("test_connection", new() { ["name"] = "local" }));
         var response = await CallAsync("query", new()
