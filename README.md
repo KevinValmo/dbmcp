@@ -12,7 +12,11 @@ An MCP server that lets an AI agent work with SQL Server, PostgreSQL, SQLite and
 
 ## Install
 
-**With the .NET SDK 10 or later**, add dbmcp to your MCP client. In VS Code, in `.vscode/mcp.json`:
+**With the .NET SDK 10 or later**, add dbmcp to your MCP client. In VS Code, with a click, for the latest version:
+
+[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_dbmcp-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=dbmcp&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22dnx%22%2C%22args%22%3A%5B%22DbMcp%22%2C%22--yes%22%5D%7D) [![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_dbmcp-24bfa5?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=dbmcp&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22dnx%22%2C%22args%22%3A%5B%22DbMcp%22%2C%22--yes%22%5D%7D&quality=insiders)
+
+or in `.vscode/mcp.json`:
 
 ```json
 {
