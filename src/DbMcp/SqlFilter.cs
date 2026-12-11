@@ -91,6 +91,9 @@ internal static class SqlFilter
         return sql.Trim().TrimEnd(';');
     }
 
+    /// <summary>The first keyword of a change that passed <see cref="ValidateChange"/>: INSERT, UPDATE, DELETE or MERGE.</summary>
+    public static string ChangeStatement(string sql) => Words(sql).Find(word => word is not null)!.ToUpperInvariant();
+
     private static bool IsForbidden(List<string?> words, int index) => words[index] is { } word &&
         (Forbidden.Contains(word) || word.StartsWith("xp_", StringComparison.OrdinalIgnoreCase) ||
          word.StartsWith("dblink", StringComparison.OrdinalIgnoreCase) ||

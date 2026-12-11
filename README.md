@@ -4,7 +4,7 @@
 
 <!-- mcp-name: io.github.KevinValmo/dbmcp -->
 
-[![M8ven Score](https://m8ven.ai/badge/mcp/kevinvalmo-dbmcp-tu2p26?v=35f772deca008a7b0e1e8f426e5498f3)](https://m8ven.ai/mcp/kevinvalmo-dbmcp-tu2p26?s=readme)
+[![M8ven Score](https://m8ven.ai/badge/mcp/kevinvalmo-dbmcp-tu2p26?v=35f772deca008a7b0e1e8f426e5498f3)](https://m8ven.ai/mcp/kevinvalmo-dbmcp-tu2p26?s=readme) [![dbmcp on mcprush](https://mcprush.com/badge/kevinvalmo-dbmcp/score.svg)](https://mcprush.com/to/kevinvalmo-dbmcp?ref=badge)
 
 An MCP server that lets an AI agent work with SQL Server, PostgreSQL, SQLite and Oracle databases: it reads the schema, runs read-only queries, and changes data only when you ask for it and confirm each change. A native executable for Windows, Linux and macOS, with no .NET runtime to install.
 
@@ -20,7 +20,7 @@ An MCP server that lets an AI agent work with SQL Server, PostgreSQL, SQLite and
     "dbmcp": {
       "type": "stdio",
       "command": "dnx",
-      "args": ["DbMcp@4.1.2", "--yes"]
+      "args": ["DbMcp@4.1.3", "--yes"]
     }
   }
 }
@@ -81,6 +81,8 @@ With NuGet, the command is `dnx DbMcp --yes -- add shop --provider postgresql --
 3. you confirm, after seeing the SQL and the number of rows it changes.
 
 Otherwise nothing is saved. `execute` refuses CREATE, ALTER, DROP and other DDL.
+
+Some clients declare elicitation but decline the request on their own when they cannot show it. Claude Code's VS Code extension (version 2.1.345) shows it only in its new look: turn on `claudeCode.newLook` in your user settings and reload the window. In the classic look it asks you only for its permission to run `execute`, then declines dbmcp's request without showing it, and nothing is saved. Claude Code in a terminal always shows it.
 
 ## Safety and limits
 

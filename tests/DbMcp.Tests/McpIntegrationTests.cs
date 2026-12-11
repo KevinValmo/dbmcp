@@ -70,7 +70,7 @@ public sealed class McpIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Query_NoFormat_ReturnsEscapedCsvWithOnlyStructuredMetadata()
+    public async Task Query_NoFormat_ReturnsEscapedCsvThenMetadataWithoutStructuredContent()
     {
         await ConfigureAsync();
         var response = await CallAsync("query", new()
@@ -85,9 +85,8 @@ public sealed class McpIntegrationTests : IAsyncLifetime
             ["maxRows"] = 1
         });
 
-        var metadata = Success(response);
-        Assert.Equal("same,same,empty,'=computed,number\r\n1,\"uno,\"\"due\"\"\r\ncaff\u00e8\",,' =1+1,-3\r\n",
-            Assert.IsType<TextContentBlock>(Assert.Single(response.Content)).Text);
+        var (csv, metadata) = CsvSuccess(response);
+        Assert.Equal("same,same,empty,'=computed,number\r\n1,\"uno,\"\"due\"\"\r\ncaff\u00e8\",,' =1+1,-3\r\n", csv);
         Assert.Equal("local", metadata.GetProperty("connection").GetString());
         Assert.Equal(1, metadata.GetProperty("rowCount").GetInt32());
         Assert.True(metadata.GetProperty("truncated").GetBoolean());
@@ -104,8 +103,8 @@ public sealed class McpIntegrationTests : IAsyncLifetime
             ["name"] = "local", ["sql"] = "SELECT id, name FROM items WHERE id = 0", ["format"] = "csv"
         });
 
-        var metadata = Success(response);
-        Assert.Equal("id,name\r\n", Assert.IsType<TextContentBlock>(Assert.Single(response.Content)).Text);
+        var (csv, metadata) = CsvSuccess(response);
+        Assert.Equal("id,name\r\n", csv);
         Assert.Equal(0, metadata.GetProperty("rowCount").GetInt32());
         Assert.False(metadata.GetProperty("truncated").GetBoolean());
     }
@@ -131,7 +130,7 @@ public sealed class McpIntegrationTests : IAsyncLifetime
         foreach (var sql in new[] { "DELETE FROM items", "SELECT 1; DELETE FROM items",
                      "WITH gone AS (DELETE FROM items RETURNING *) SELECT * FROM gone" })
             Assert.True((await CallAsync("query", new() { ["name"] = "local", ["sql"] = sql })).IsError);
-        var injection = Success(await CallAsync("query", new()
+        var (_, injection) = CsvSuccess(await CallAsync("query", new()
         {
             ["name"] = "local", ["sql"] = "SELECT id FROM items WHERE name = @name",
             ["parameters"] = new { name = "first'; DELETE FROM items; --" }
@@ -148,11 +147,12 @@ public sealed class McpIntegrationTests : IAsyncLifetime
     public async Task Query_RowAndPayloadLimits_AreEnforced(string format)
     {
         await ConfigureAsync();
-        var result = Success(await CallAsync("query",
+        JsonElement Metadata(CallToolResult response) => format == "csv" ? CsvSuccess(response).Metadata : Success(response);
+        var result = Metadata(await CallAsync("query",
             new() { ["name"] = "local", ["sql"] = "SELECT id FROM items ORDER BY id", ["maxRows"] = 2, ["format"] = format }));
         Assert.Equal(2, result.GetProperty("rowCount").GetInt32());
         Assert.True(result.GetProperty("truncated").GetBoolean());
-        var exact = Success(await CallAsync("query",
+        var exact = Metadata(await CallAsync("query",
             new() { ["name"] = "local", ["sql"] = "SELECT id FROM items", ["maxRows"] = 3, ["format"] = format }));
         Assert.False(exact.GetProperty("truncated").GetBoolean());
         Assert.True((await CallAsync("query",
@@ -181,9 +181,7 @@ public sealed class McpIntegrationTests : IAsyncLifetime
             ["parameters"] = new { character = "\u00e9", suffix = "" }
         };
 
-        var exact = await CallAsync("query", arguments);
-        Success(exact);
-        var csv = Assert.IsType<TextContentBlock>(Assert.Single(exact.Content)).Text;
+        var (csv, _) = CsvSuccess(await CallAsync("query", arguments));
         Assert.Equal(1_000_000, Encoding.UTF8.GetByteCount(csv));
 
         arguments["parameters"] = new { character = "\u00e9", suffix = "x" };
@@ -274,24 +272,41 @@ public sealed class McpIntegrationTests : IAsyncLifetime
         Assert.True(result.GetProperty("committed").GetBoolean());
         Assert.Equal(1, result.GetProperty("rowsAffected").GetInt32());
         Assert.NotNull(asked);
-        Assert.Contains("UPDATE items SET name = @name WHERE id = @id", asked.Message);
-        Assert.Contains("1 row affected", asked.Message);
-        Assert.Contains("\"changed\"", asked.Message);
+        Assert.Equal("""
+            Update 1 row on 'writable'?
+
+            UPDATE items SET name = @name WHERE id = @id
+            Parameters: id = 2, name = "changed"
+
+            Tick the box and send to save. Rows stay locked until you answer (2 min max).
+            """.ReplaceLineEndings("\n"), asked.Message);
+        var box = Assert.IsType<ElicitRequestParams.BooleanSchema>(Assert.Single(asked.RequestedSchema!.Properties).Value);
+        Assert.Equal("Save this change", box.Title);
+        Assert.False(box.Default);
         Assert.Equal(["first", "changed", "third"], await ReadNamesAsync());
     }
 
     [Theory]
-    [InlineData("decline", null)]
-    [InlineData("cancel", null)]
-    [InlineData("accept", false)]
-    public async Task Execute_NotConfirmedByTheUser_ChangesNothing(string action, bool? commit)
+    [InlineData("decline", null, "declined, by the user or by the MCP client")]
+    [InlineData("cancel", null, "dismissed, by the user or by the MCP client")]
+    [InlineData("accept", false, "without ticking Save this change")]
+    public async Task Execute_NotConfirmedByTheUser_ChangesNothing(string action, bool? commit, string reason)
     {
-        await ReconnectAsync((_, _) => Answer(action, commit));
+        string? message = null;
+        await ReconnectAsync((request, _) =>
+        {
+            message = request?.Message;
+            return Answer(action, commit);
+        });
         await ConfigureWritableAsync();
         var result = Success(await CallAsync("execute", new() { ["name"] = "writable", ["sql"] = "DELETE FROM items" }));
+        Assert.StartsWith("Delete 3 rows on 'writable'?\n\nDELETE FROM items\n\n", message);
         Assert.False(result.GetProperty("committed").GetBoolean());
         Assert.Equal(3, result.GetProperty("rowsAffected").GetInt32());
         Assert.Contains("nothing was changed", result.GetProperty("reason").GetString());
+        Assert.Contains(reason, result.GetProperty("reason").GetString());
+        // Only an accept is surely the user's own answer: a client can decline or cancel without showing anything.
+        Assert.Equal(action != "accept", result.GetProperty("reason").GetString()!.Contains("If the user saw no request"));
         Assert.Equal(["first", "second", "third"], await ReadNamesAsync());
     }
 
@@ -386,7 +401,7 @@ public sealed class McpIntegrationTests : IAsyncLifetime
         var listed = Assert.Single(Success(await CallAsync("list_connections", new())).GetProperty("connections").EnumerateArray());
         Assert.Equal("local", listed.GetProperty("name").GetString());
         Assert.False(listed.GetProperty("allowWrites").GetBoolean());
-        Success(await CallAsync("query", new() { ["name"] = "local", ["sql"] = "SELECT name FROM items" }));
+        CsvSuccess(await CallAsync("query", new() { ["name"] = "local", ["sql"] = "SELECT name FROM items" }));
 
         var again = await RunCliAsync(ConnectionString, "add", "local", "--provider", "sqlite");
         Assert.Equal(1, again.ExitCode);
@@ -562,11 +577,28 @@ public sealed class McpIntegrationTests : IAsyncLifetime
 
     private JsonElement Success(CallToolResult result)
     {
-        Assert.False(result.IsError, string.Join("\n",
-            result.Content.OfType<TextContentBlock>().Select(block => block.Text).Concat(standardError)));
+        AssertSucceeded(result);
         Assert.True(result.StructuredContent.HasValue);
+        Assert.Equal(result.StructuredContent.Value.GetRawText(), Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
         return result.StructuredContent.Value;
     }
+
+    /// <summary>
+    /// A CSV query result: the CSV, then its metadata as JSON text, and no structured content, which clients such as
+    /// Claude Code show in place of the text.
+    /// </summary>
+    private (string Csv, JsonElement Metadata) CsvSuccess(CallToolResult result)
+    {
+        AssertSucceeded(result);
+        Assert.False(result.StructuredContent.HasValue);
+        Assert.Equal(2, result.Content.Count);
+        var csv = Assert.IsType<TextContentBlock>(result.Content[0]).Text;
+        using var metadata = JsonDocument.Parse(Assert.IsType<TextContentBlock>(result.Content[1]).Text);
+        return (csv, metadata.RootElement.Clone());
+    }
+
+    private void AssertSucceeded(CallToolResult result) => Assert.False(result.IsError, string.Join("\n",
+        result.Content.OfType<TextContentBlock>().Select(block => block.Text).Concat(standardError)));
 
     public async Task DisposeAsync()
     {
