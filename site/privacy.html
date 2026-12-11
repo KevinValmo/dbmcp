@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy — dbmcp</title>
+  <meta name="description" content="dbmcp collects no data and has no telemetry: it runs on your computer, keeps connections encrypted there, and connects only to the databases you save. What passes through your AI client, the downloads and this site.">
+  <meta name="author" content="Kevin Valmorbida">
+  <link rel="canonical" href="https://kevinvalmo.github.io/dbmcp/privacy.html">
+  <meta name="theme-color" content="#F4F4F7">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header container">
+    <a class="brand" href="./"><svg class="brand-mark" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7"/><g><ellipse cx="16" cy="10" rx="8" ry="3.5"/><path d="M8 10v12c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V10M8 16c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5"/></g></svg>dbmcp</a>
+    <nav class="nav" aria-label="Main">
+      <a href="./#tools">Tools</a>
+      <a href="./#changes">Changes</a>
+      <a href="./#download">Download</a>
+      <a href="https://github.com/KevinValmo/dbmcp#readme">Docs</a>
+      <a class="nav-pill" href="https://github.com/KevinValmo/dbmcp">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main" class="container">
+    <article class="prose" aria-labelledby="title">
+      <h1 id="title">Privacy policy</h1>
+      <p class="prose-date">Last updated <time datetime="2026-12-11">11 December 2026</time></p>
+
+      <p class="prose-lead">dbmcp runs on your computer. It collects no personal data, has no telemetry and sends nothing to its author or to anyone else.</p>
+      <p>This policy covers the dbmcp program, its packages and this site. dbmcp is open-source software published by <a href="https://kevinvalmo.github.io/">Kevin Valmorbida</a> under the MIT License.</p>
+
+      <h2>What dbmcp does not do</h2>
+      <ul>
+        <li>It collects no personal data and no usage data.</li>
+        <li>It has no telemetry, no analytics and no crash reports, and it does not check for updates.</li>
+        <li>It opens no network connection other than the ones your saved connection strings ask for: the database servers, and what their sign-in needs.</li>
+      </ul>
+
+      <h2>What stays on your computer</h2>
+      <ul>
+        <li><strong>Saved connections.</strong> In <code>%LOCALAPPDATA%\DbMcp</code> on Windows, <code>~/.local/share/DbMcp</code> on Linux and <code>~/Library/Application Support/DbMcp</code> on macOS, or at the path in <code>DBMCP_CONFIG</code>. The connection string is encrypted for your user: with DPAPI on Windows, and on Linux and macOS with AES-GCM and a key in a file only your user can read. The name, the provider, the account privileges you declared and whether writes are allowed are saved as they are. <code>remove_connection</code> deletes one connection; deleting the folder deletes them all.</li>
+        <li><strong>The log.</strong> dbmcp writes its log to standard error, which your MCP client may keep. At its default level it names the tool, the connection and the error codes, and holds no connection strings, query results or messages of the database drivers.</li>
+      </ul>
+
+      <h2>What passes through your AI client</h2>
+      <p>dbmcp answers the MCP client that started it: the schema, the rows of each query and the outcome of each change. The client passes them to the model it uses. What the client and the model provider then do with them, such as keeping them in the chat history, is governed by their own terms and privacy policies, not this one.</p>
+      <ul>
+        <li>A connection string typed in a chat stays in its history. To keep a password out of it, save the connection in a terminal with <code>DbMcp add</code>, which asks for the connection string without showing it.</li>
+        <li>Before a change, dbmcp asks you to confirm through your client (MCP elicitation). Your answer goes from the client to dbmcp, on your computer.</li>
+      </ul>
+
+      <h2>Downloads</h2>
+      <ul>
+        <li>The packages of each release are downloaded from GitHub, under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub General Privacy Statement</a>.</li>
+        <li>With <code>dnx</code>, the .NET SDK downloads the package from NuGet.org, under the <a href="https://www.microsoft.com/privacy/privacystatement">Microsoft Privacy Statement</a>. The .NET SDK has its own telemetry, which <code>DOTNET_CLI_TELEMETRY_OPTOUT=1</code> turns off; dbmcp has none.</li>
+      </ul>
+
+      <h2>This site</h2>
+      <p>These are static pages on GitHub Pages, with no cookies, no analytics and no tracking. The fonts are served from the site itself. GitHub may log visitors' IP addresses to run and protect the service, under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>.</p>
+
+      <h2>Your data and your rights</h2>
+      <p>The author holds no data about you: what dbmcp saves stays on your computer, where you can read it and delete it. There is nothing to ask the author to show, correct or delete.</p>
+
+      <h2>Changes and contact</h2>
+      <p>A change to this policy is published on this page, with a new date; the <a href="https://github.com/KevinValmo/dbmcp/commits/main/site/privacy.html">history of the page</a> shows every version. For a question, open an <a href="https://github.com/KevinValmo/dbmcp/issues">issue on GitHub</a>.</p>
+    </article>
+  </main>
+
+  <footer class="site-footer container">
+    <p>MIT License · © 2026 <a href="https://kevinvalmo.github.io/">Kevin Valmorbida</a></p>
+    <p class="links">
+      <a href="https://github.com/KevinValmo/dbmcp">GitHub</a>
+      <a href="https://github.com/KevinValmo/dbmcp#readme">Documentation</a>
+      <a href="https://github.com/KevinValmo/dbmcp/releases">Releases</a>
+      <a href="privacy.html" aria-current="page">Privacy</a>
+    </p>
+  </footer>
+</body>
+</html>

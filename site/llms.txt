@@ -57,6 +57,7 @@ Things to know when using it:
 
 ## Optional
 
+- [Privacy policy](https://kevinvalmo.github.io/dbmcp/privacy.html): dbmcp collects no data and has no telemetry; what stays on the computer and what passes through the AI client
 - [Releases](https://github.com/KevinValmo/dbmcp/releases): every version, with its packages and SHA256SUMS
 - [Source code](https://github.com/KevinValmo/dbmcp): MIT license, by [Kevin Valmorbida](https://kevinvalmo.github.io/)
 - [Function Injection](https://kevinvalmo.github.io/function-injection/): a .NET library by the same author
