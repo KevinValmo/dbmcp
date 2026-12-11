@@ -86,6 +86,7 @@ Otherwise nothing is saved. `execute` refuses CREATE, ALTER, DROP and other DDL.
 - That check is not a security boundary: the account's privileges are. Give dbmcp an account that can only read, unless you want the agent to change data.
 - A query returns at most 1,000 rows and 1 MB, and stops after 30 seconds.
 - Connections are saved in `%LOCALAPPDATA%\DbMcp` on Windows, `~/.local/share/DbMcp` on Linux and `~/Library/Application Support/DbMcp` on macOS (`DbMcp --help` shows the path), with the connection string encrypted for your user.
+- dbmcp collects no data and has no telemetry: it connects only to the databases you save. See the [privacy policy](https://kevinvalmo.github.io/dbmcp/privacy.html).
 
 ## Development
 
