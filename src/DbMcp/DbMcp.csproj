@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
     <!-- The release version. .mcp/server.json repeats it twice and the dnx example of the README once: release.yml
          checks that they match. -->
-    <Version>4.1.1</Version>
+    <Version>4.1.2</Version>
     <!-- Native AOT: publish a native executable (needs the MSVC build tools on Windows, clang and zlib on Linux). It also runs the trimming,
          AOT and single-file analyzers on our code during build, where warnings are errors. -->
     <PublishAot>true</PublishAot>

@@ -18,7 +18,7 @@ An MCP server that lets an AI agent work with SQL Server, PostgreSQL, SQLite and
     "dbmcp": {
       "type": "stdio",
       "command": "dnx",
-      "args": ["DbMcp@4.1.1", "--yes"]
+      "args": ["DbMcp@4.1.2", "--yes"]
     }
   }
 }

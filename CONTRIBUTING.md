@@ -30,7 +30,7 @@ The tests cover:
 
 To run the end-to-end tests on a published executable, set `DBMCP_TEST_EXECUTABLE` to its path and filter on `McpIntegrationTests`.
 
-SQL Server, PostgreSQL and Oracle are not part of the automated tests: they are checked by hand, in Docker. The last check was on 4.1.0, whose server code 4.1.1 keeps. The Windows executable ran `describe`, reads, writes and `DbMcp add` on SQL Server 2025 with a SQL login over TLS, PostgreSQL 18 over TLS and Oracle Database Free 23.26.
+SQL Server, PostgreSQL and Oracle are not part of the automated tests: they are checked by hand, in Docker. The last check was on 4.1.0: 4.1.1 keeps its server code, and 4.1.2 changes only the hints of the tools. The Windows executable ran `describe`, reads, writes and `DbMcp add` on SQL Server 2025 with a SQL login over TLS, PostgreSQL 18 over TLS and Oracle Database Free 23.26.
 
 ## Native AOT
 
