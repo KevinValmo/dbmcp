@@ -75,6 +75,18 @@ public sealed class ResultAndErrorTests
     }
 
     [Fact]
+    public void ToJsonValue_LongArray_FailsBeforeConvertingEveryElement()
+    {
+        // 131,071 ones take 262,143 characters, within the limit; one more cannot fit.
+        Assert.Equal(262143, QueryService.ToJsonValue(Enumerable.Repeat((int?)1, 131071).ToArray())!.ToJsonString().Length);
+        Assert.Throws<UserFacingException>(() => QueryService.ToJsonValue(Enumerable.Repeat((int?)1, 131072).ToArray()));
+        Assert.Throws<UserFacingException>(() => QueryService.ToJsonValue(new int?[5_000_000]));
+        Assert.Throws<UserFacingException>(() => QueryService.ToJsonValue(new int?[400, 400]));
+        // Nulls take four characters each: 60,000 of them are over the limit, found while converting.
+        Assert.Throws<UserFacingException>(() => QueryService.ToJsonValue(new string?[60_000]));
+    }
+
+    [Fact]
     public void ToJsonValue_Vectors_AreArraysOfNumbers()
     {
         // SQL Server 2025 vector, and Oracle VECTOR, which ODP.NET reads as float[] or double[].
@@ -89,6 +101,8 @@ public sealed class ResultAndErrorTests
         var exception = Assert.Throws<QueryService.UnsupportedResultTypeException>(() =>
             QueryService.ToJsonValue(IPAddress.Parse("192.168.1.10")));
         Assert.Equal("IPAddress", exception.TypeName);
+        Assert.Equal("List", Assert.Throws<QueryService.UnsupportedResultTypeException>(() =>
+            QueryService.ToJsonValue(new List<int>())).TypeName);
         Assert.Throws<QueryService.UnsupportedResultTypeException>(() =>
             QueryService.ToJsonValue(new object[] { 1, IPAddress.Parse("192.168.1.10") }));
     }

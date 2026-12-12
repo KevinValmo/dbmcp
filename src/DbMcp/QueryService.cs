@@ -277,12 +277,13 @@ internal sealed class QueryService(ConnectionStore store)
         }
         catch (Exception exception) when (exception is InvalidCastException or OverflowException or NotSupportedException)
         {
-            throw new UserFacingException($"{Column(reader, index)} holds a value with no .NET equivalent, " + provider switch
+            throw new UserFacingException($"{Column(reader, index)} holds a value with no .NET equivalent" + provider switch
             {
-                "oracle" => "such as an Oracle NUMBER with more than 28 significant digits. Use ROUND or CAST in SQL.",
-                "postgresql" => "such as a numeric with more than 28 significant digits or a numeric NaN. " + CastAdvice(provider),
-                "sqlserver" => "such as a decimal with more than 28 significant digits. " + CastAdvice(provider),
-                _ => CastAdvice(provider)
+                "oracle" => ", such as an Oracle NUMBER with more than 28 significant digits. Use ROUND or CAST in SQL.",
+                "postgresql" => ", such as a numeric with more than 28 significant digits, a numeric NaN or infinity, " +
+                    "or an interval with months. " + CastAdvice(provider),
+                "sqlserver" => ", such as a decimal with more than 28 significant digits. " + CastAdvice(provider),
+                _ => ". " + CastAdvice(provider)
             });
         }
         catch (FileNotFoundException)
@@ -296,6 +297,13 @@ internal sealed class QueryService(ConnectionStore store)
         {
             throw new UserFacingException($"{Column(reader, index)} has an Oracle object or collection type, which dbmcp " +
                 "cannot read. Select its attributes, for example t.column.attribute, or its elements with TABLE(t.column).");
+        }
+        // ODP.NET reads SPARSE vectors through reflection-based JSON, which Native AOT leaves out.
+        catch (InvalidOperationException) when (reader is OracleDataReader &&
+            reader.GetDataTypeName(index).StartsWith("VECTOR", StringComparison.Ordinal))
+        {
+            throw new UserFacingException($"{Column(reader, index)} has an Oracle vector that dbmcp cannot read, " +
+                "such as a SPARSE vector. Convert it in SQL with FROM_VECTOR(column).");
         }
         try
         {
@@ -423,38 +431,61 @@ internal sealed class QueryService(ConnectionStore store)
 
     /// <summary>
     /// A JSON array of the converted elements. A multidimensional array, which PostgreSQL keeps rectangular, becomes
-    /// nested arrays; lower bounds other than 1 are lost, as they are in Npgsql. The whole cell has the 256 KiB limit.
+    /// nested arrays; lower bounds other than 1 are lost, as they are in Npgsql. The whole cell has the 256 KiB limit,
+    /// checked as the elements are converted, so that a huge array fails fast.
     /// </summary>
     private static JsonArray ToJsonArray(Array array)
     {
+        const int limit = 262144;
+        // Each element takes at least one character and a comma: a larger array cannot fit.
+        if (array.Length > limit / 2)
+            throw new UserFacingException("A result cell exceeds the 256 KiB character limit.");
         // Row-major order, for multidimensional arrays too: the last index changes fastest.
         var elements = array.GetEnumerator();
+        var length = 0;
         var json = Dimension(0);
-        if (json.ToJsonString(CsvJson).Length > 262144)
+        if (json.ToJsonString(CsvJson).Length > limit)
             throw new UserFacingException("A result cell exceeds the 256 KiB character limit.");
         return json;
 
         JsonArray Dimension(int dimension)
         {
             var items = new JsonArray();
+            length += 2;
             for (var index = 0; index < array.GetLength(dimension); index++)
             {
+                JsonNode? item;
                 if (dimension < array.Rank - 1)
-                    items.Add((JsonNode?)Dimension(dimension + 1));
+                    item = Dimension(dimension + 1);
                 else
                 {
                     elements.MoveNext();
-                    items.Add((JsonNode?)ToJsonValue(elements.Current));
+                    item = ToJsonValue(elements.Current);
+                    // At least the characters of the element, quotes included: the exact count comes at the end.
+                    length += item switch
+                    {
+                        null => 4,
+                        JsonValue scalar when scalar.TryGetValue<string>(out var text) => text.Length + 2,
+                        JsonArray => 0,
+                        _ => 1
+                    };
                 }
+                length++;
+                if (length > limit)
+                    throw new UserFacingException("A result cell exceeds the 256 KiB character limit.");
+                items.Add(item);
             }
             return items;
         }
     }
 
     /// <summary>A value whose .NET type has no JSON form; the caller names the column.</summary>
-    internal sealed class UnsupportedResultTypeException(Type type) : Exception($"Unsupported result type '{type.Name}'.")
+    internal sealed class UnsupportedResultTypeException(Type type) : Exception($"Unsupported result type '{Name(type)}'.")
     {
-        public string TypeName { get; } = type.Name;
+        public string TypeName { get; } = Name(type);
+
+        // NpgsqlRange`1 reads as NpgsqlRange.
+        private static string Name(Type type) => type.Name.Split('`')[0];
     }
 
     private sealed class QueryParameters

@@ -78,9 +78,11 @@ With NuGet, the command is `dnx DbMcp --yes -- add shop --provider postgresql --
 
 ## Query results
 
-`query` returns CSV by default, or JSON with `format=json`. Numbers stay numbers, dates and times come in ISO 8601, binary data in Base64.
+`query` returns CSV by default, or JSON with `format=json`. Numbers stay numbers, dates and timestamps come in ISO 8601, binary data in Base64.
 
-Arrays, such as PostgreSQL's `text[]` and `int[]` or the vectors of SQL Server 2025 and Oracle, are JSON arrays, with `null` for a NULL element; a CSV cell holds the array as JSON. PostgreSQL types with no JSON form come as the text psql shows: pgvector's `vector` as `[1,2.5,-3]`, `inet`, ranges, `tsvector`, geometric types, bit strings and `hstore`. None of these needs a cast. A value with no .NET equivalent, such as a PostgreSQL numeric with more than 28 significant digits, gives an error that names the column and says what to convert it to.
+PostgreSQL arrays of such values, such as `text[]`, `int[]` and `uuid[]`, are JSON arrays, with `null` for a NULL element and nested arrays for more dimensions. So are the vectors of SQL Server 2025 and Oracle's FLOAT32, FLOAT64 and INT8 vectors. A CSV cell holds the array as JSON.
+
+PostgreSQL types with no JSON form, and arrays of them, come as the text psql shows: pgvector's `vector` as `[1,2.5,-3]`, `inet`, ranges, `tsvector`, geometric types, bit strings and `hstore`. None of these needs a cast. A value with no .NET equivalent, such as a PostgreSQL numeric with more than 28 significant digits or an interval with months, gives an error that names the column and says what to convert it to.
 
 ## Changes to data
 

@@ -33,7 +33,7 @@ To run the end-to-end tests on a published executable, set `DBMCP_TEST_EXECUTABL
 
 One test reads PostgreSQL arrays and types with no JSON form, such as `inet` and pgvector's `vector`. It runs only when `DBMCP_TEST_POSTGRES` holds the connection string of an account that can read, for example in a `pgvector/pgvector:pg18` container, and it creates nothing. CI does not set it.
 
-SQL Server, PostgreSQL and Oracle are otherwise not part of the automated tests: they are checked by hand, in Docker. The last check was on 4.2.0, with read-only accounts. The Windows executable ran `describe` and reads, in CSV and JSON, on SQL Server 2025 with a SQL login over TLS, PostgreSQL 18 with pgvector over TLS and Oracle Database Free 23.26. It gave the same results as 4.1.3, except for the types that 4.2.0 can now return, and it also ran a confirmed write on PostgreSQL. Writes on SQL Server and Oracle and `DbMcp add` were last checked on 4.1.0; 4.2.0 does not change their code.
+SQL Server, PostgreSQL and Oracle are otherwise not part of the automated tests: they are checked by hand, in Docker. The last check was on 4.2.0. With read-only accounts, the Windows executable ran `describe` and reads, in CSV and JSON, on SQL Server 2025 with a SQL login over TLS, PostgreSQL 18 with pgvector over TLS and Oracle Database Free 23.26. It gave the same results as 4.1.3, except for the types that 4.2.0 can now return. With a read-write account it ran a confirmed write on PostgreSQL. Writes on SQL Server and Oracle and `DbMcp add` were last checked on 4.1.0; 4.2.0 does not change their code.
 
 ## Native AOT
 
