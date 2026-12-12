@@ -39,7 +39,9 @@ internal static class ConnectionFactory
                     Pooling = false,
                     Timeout = 15,
                     CommandTimeout = 30,
-                    PersistSecurityInfo = false
+                    PersistSecurityInfo = false,
+                    // Arrays such as int[] come back as int?[], which hold NULL elements instead of failing on them.
+                    ArrayNullabilityMode = ArrayNullabilityMode.Always
                 }.ConnectionString,
                 "oracle" => NormalizeOracle(connectionString),
                 _ => NormalizeSqlite(connectionString, writable)

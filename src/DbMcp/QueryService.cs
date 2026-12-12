@@ -3,9 +3,11 @@ using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
+using Npgsql;
 using Oracle.ManagedDataAccess.Client;
 
 namespace DbMcp;
@@ -30,10 +32,12 @@ internal sealed class QueryService(ConnectionStore store)
         if (maxRows is < 1 or > 1000)
             throw new UserFacingException("maxRows must be between 1 and 1000.");
         var boundParameters = new QueryParameters(parameters);
-        return await ReadAsync(name, async (_, connection, transaction, token) =>
+        return await ReadAsync(name, async (provider, connection, transaction, token) =>
         {
             await using var command = CreateCommand(connection, transaction, sql);
             boundParameters.AddTo(command);
+            if (command is NpgsqlCommand postgres)
+                await PostgresResults.RequestTextFormAsync(postgres, token);
             var reader = await command.ExecuteReaderAsync(token);
             var exhausted = false;
             try
@@ -68,8 +72,7 @@ internal sealed class QueryService(ConnectionStore store)
                     var row = new JsonArray();
                     for (var index = 0; index < reader.FieldCount; index++)
                     {
-                        var rawValue = ReadValue(reader, index);
-                        var value = ToJsonValue(rawValue);
+                        var (rawValue, value) = ReadCell(reader, index, provider);
                         if (csv is not null)
                             AppendCsvField(csv, index, ToCsvText(value), rawValue is string or char, ref bytes);
                         else
@@ -260,27 +263,60 @@ internal sealed class QueryService(ConnectionStore store)
         }
     }
 
-    private static object ReadValue(DbDataReader reader, int index)
+    /// <summary>
+    /// The value of a cell and its JSON form. An error names the column and says what to convert it to in SQL, in the
+    /// provider's own terms.
+    /// </summary>
+    private static (object Value, JsonNode? Json) ReadCell(DbDataReader reader, int index, string provider)
     {
+        object value;
         try
         {
-            return reader.GetValue(index);
+            value = reader.GetValue(index);
         }
         catch (Exception exception) when (exception is InvalidCastException or OverflowException or NotSupportedException)
         {
-            throw new UserFacingException($"Column {index + 1} ('{reader.GetName(index)}') holds a value with no .NET " +
-                "equivalent, such as an Oracle NUMBER with more than 28 significant digits. Use ROUND or CAST in SQL.");
+            throw new UserFacingException($"{Column(reader, index)} holds a value with no .NET equivalent, " + provider switch
+            {
+                "oracle" => "such as an Oracle NUMBER with more than 28 significant digits. Use ROUND or CAST in SQL.",
+                "postgresql" => "such as a numeric with more than 28 significant digits or a numeric NaN. " + CastAdvice(provider),
+                "sqlserver" => "such as a decimal with more than 28 significant digits. " + CastAdvice(provider),
+                _ => CastAdvice(provider)
+            });
         }
         catch (FileNotFoundException)
         {
             // SqlClient loads the assembly of a CLR user-defined type to read its values; dbmcp does not ship them.
-            throw new UserFacingException($"Column {index + 1} ('{reader.GetName(index)}') has a CLR user-defined type, " +
+            throw new UserFacingException($"{Column(reader, index)} has a CLR user-defined type, " +
                 "such as SQL Server hierarchyid, geometry or geography. Convert it in SQL, for example with ToString() or STAsText().");
+        }
+        try
+        {
+            return (value, ToJsonValue(value));
+        }
+        catch (UnsupportedResultTypeException exception)
+        {
+            throw new UserFacingException(
+                $"{Column(reader, index)} holds a value of the .NET type '{exception.TypeName}', which has no JSON form. " +
+                CastAdvice(provider));
         }
     }
 
+    private static string Column(DbDataReader reader, int index) => $"Column {index + 1} ('{reader.GetName(index)}')";
+
+    private static string CastAdvice(string provider) => provider switch
+    {
+        "postgresql" => "Cast it to text in SQL, for example with column::text.",
+        "sqlserver" => "Convert it in SQL, for example with CAST(column AS nvarchar(max)).",
+        "oracle" => "Convert it in SQL, for example with TO_CHAR(column) or JSON_SERIALIZE.",
+        _ => "Cast it to text in SQL, for example with CAST(column AS TEXT)."
+    };
+
+    // JSON text for people: in a CSV cell, an array of strings keeps its accented letters and symbols as they are.
+    private static readonly JsonSerializerOptions CsvJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     internal static string? ToCsvText(JsonNode? value) =>
-        value is JsonValue scalar && scalar.TryGetValue<string>(out var text) ? text : value?.ToJsonString();
+        value is JsonValue scalar && scalar.TryGetValue<string>(out var text) ? text : value?.ToJsonString(CsvJson);
 
     private static void AppendCsvField(StringBuilder csv, int index, string? text, bool protectFormula, ref int bytes)
     {
@@ -330,9 +366,9 @@ internal sealed class QueryService(ConnectionStore store)
             throw new UserFacingException("Result exceeds the 1 MB data limit. Select fewer or smaller columns.");
     }
 
-    internal static JsonNode? ToJsonValue(object value) => value switch
+    internal static JsonNode? ToJsonValue(object? value) => value switch
     {
-        DBNull => null,
+        null or DBNull => null,
         string text when text.Length <= 262144 => JsonValue.Create(text),
         string => throw new UserFacingException("A result cell exceeds the 256 KiB character limit."),
         char character => JsonValue.Create(character.ToString()),
@@ -357,9 +393,60 @@ internal sealed class QueryService(ConnectionStore store)
         TimeOnly time => JsonValue.Create(time.ToString("O", CultureInfo.InvariantCulture)),
         TimeSpan time => JsonValue.Create(time.ToString("c", CultureInfo.InvariantCulture)),
         Guid guid => JsonValue.Create(guid.ToString()),
-        _ => throw new UserFacingException(
-            $"Unsupported result type '{value.GetType().Name}'. Cast the column to a SQL scalar type.")
+        // PostgreSQL arrays, and Oracle vectors: arrays of the values above, with null for a NULL element.
+        Array array => ToJsonArray(array),
+        _ => throw new UnsupportedResultTypeException(value.GetType())
     };
+
+    /// <summary>
+    /// The .NET types that <see cref="ToJsonValue"/> turns into JSON values, which keep their shape: the others are
+    /// arrays, or have no JSON form.
+    /// </summary>
+    internal static bool IsJsonScalar(Type type) => JsonScalarTypes.Contains(type);
+
+    private static readonly HashSet<Type> JsonScalarTypes =
+    [
+        typeof(string), typeof(char), typeof(bool), typeof(byte), typeof(sbyte), typeof(short), typeof(ushort),
+        typeof(int), typeof(uint), typeof(long), typeof(ulong), typeof(decimal), typeof(float), typeof(double),
+        typeof(byte[]), typeof(DateTime), typeof(DateTimeOffset), typeof(DateOnly), typeof(TimeOnly), typeof(TimeSpan),
+        typeof(Guid)
+    ];
+
+    /// <summary>
+    /// A JSON array of the converted elements. A multidimensional array, which PostgreSQL keeps rectangular, becomes
+    /// nested arrays; lower bounds other than 1 are lost, as they are in Npgsql. The whole cell has the 256 KiB limit.
+    /// </summary>
+    private static JsonArray ToJsonArray(Array array)
+    {
+        // Row-major order, for multidimensional arrays too: the last index changes fastest.
+        var elements = array.GetEnumerator();
+        var json = Dimension(0);
+        if (json.ToJsonString(CsvJson).Length > 262144)
+            throw new UserFacingException("A result cell exceeds the 256 KiB character limit.");
+        return json;
+
+        JsonArray Dimension(int dimension)
+        {
+            var items = new JsonArray();
+            for (var index = 0; index < array.GetLength(dimension); index++)
+            {
+                if (dimension < array.Rank - 1)
+                    items.Add((JsonNode?)Dimension(dimension + 1));
+                else
+                {
+                    elements.MoveNext();
+                    items.Add((JsonNode?)ToJsonValue(elements.Current));
+                }
+            }
+            return items;
+        }
+    }
+
+    /// <summary>A value whose .NET type has no JSON form; the caller names the column.</summary>
+    internal sealed class UnsupportedResultTypeException(Type type) : Exception($"Unsupported result type '{type.Name}'.")
+    {
+        public string TypeName { get; } = type.Name;
+    }
 
     private sealed class QueryParameters
     {

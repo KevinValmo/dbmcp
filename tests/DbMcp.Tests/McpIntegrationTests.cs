@@ -463,6 +463,68 @@ public sealed class McpIntegrationTests : IAsyncLifetime
         Assert.False(File.Exists(missingPath));
     }
 
+    [PostgresFact]
+    public async Task Query_Postgres_ReturnsArraysAndTheTextFormOfTypesWithoutJson()
+    {
+        Success(await CallAsync("configure_connection", new()
+        {
+            ["name"] = "pg", ["provider"] = "postgresql", ["accountPrivileges"] = "read-only",
+            ["connectionString"] = Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable)
+        }));
+        const string sql = """
+            SELECT ARRAY['dotnet', NULL, 'a,b']::text[] AS tags, ARRAY[1, NULL, 3] AS scores,
+                ARRAY['6f9619ff-8b86-d011-b42d-00c04fc964ff'::uuid, NULL] AS refs, ARRAY[ARRAY[1, 2], ARRAY[3, NULL]] AS grid,
+                '{}'::int[] AS empty, '192.168.1.10/24'::inet AS address, int4range(1, 10) AS span,
+                12.50::numeric(10, 2) AS price, '2026-12-12 10:30:00+01'::timestamptz AS created,
+                '1 day 02:03:04.5'::interval AS duration, '{"a": 1}'::jsonb AS data, decode('deadbeef', 'hex') AS blob
+            """;
+
+        var result = Success(await CallAsync("query", new() { ["name"] = "pg", ["sql"] = sql, ["format"] = "json" }));
+        var row = result.GetProperty("rows")[0];
+        string Json(int index) => row[index].GetRawText();
+        Assert.Equal("""["dotnet",null,"a,b"]""", Json(0));
+        Assert.Equal("[1,null,3]", Json(1));
+        Assert.Equal("""["6f9619ff-8b86-d011-b42d-00c04fc964ff",null]""", Json(2));
+        Assert.Equal("[[1,2],[3,null]]", Json(3));
+        Assert.Equal("[]", Json(4));
+        Assert.Equal("192.168.1.10/24", row[5].GetString());
+        Assert.Equal("[1,10)", row[6].GetString());
+        // Types that already had a JSON form keep it.
+        Assert.Equal("12.50", Json(7));
+        Assert.Equal("2026-12-12T09:30:00.0000000Z", row[8].GetString());
+        Assert.Equal("1.02:03:04.5000000", row[9].GetString());
+        Assert.Equal("""{"a": 1}""", row[10].GetString());
+        Assert.Equal("3q2+7w==", row[11].GetString());
+        Assert.Equal("inet", result.GetProperty("columns")[5].GetProperty("dataType").GetString());
+
+        var (csv, _) = CsvSuccess(await CallAsync("query", new()
+        {
+            ["name"] = "pg", ["sql"] = "SELECT ARRAY['caffè', NULL, '=1'] AS tags, '-1'::text AS text, ARRAY[1.10, NULL] AS amounts"
+        }));
+        Assert.Equal("tags,text,amounts\r\n\"[\"\"caffè\"\",null,\"\"=1\"\"]\",'-1,\"[1.10,null]\"\r\n", csv);
+
+        var vector = Success(await CallAsync("query", new()
+        {
+            ["name"] = "pg", ["format"] = "json",
+            ["sql"] = "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') AS installed"
+        }));
+        if (vector.GetProperty("rows")[0][0].GetBoolean())
+        {
+            var embedding = Success(await CallAsync("query", new()
+            {
+                ["name"] = "pg", ["format"] = "json", ["sql"] = "SELECT '[1,2.5,-3]'::vector AS embedding"
+            }));
+            Assert.Equal("[1,2.5,-3]", embedding.GetProperty("rows")[0][0].GetString());
+        }
+
+        var error = await CallAsync("query", new() { ["name"] = "pg", ["sql"] = "SELECT 'NaN'::numeric AS ratio" });
+        Assert.True(error.IsError);
+        var message = Assert.IsType<TextContentBlock>(Assert.Single(error.Content)).Text;
+        Assert.Contains("Column 1 ('ratio')", message);
+        Assert.Contains("::text", message);
+        Assert.DoesNotContain("Oracle", message);
+    }
+
     private async Task ConfigureAsync() => Success(await CallAsync("configure_connection", new()
     {
         ["name"] = "local", ["provider"] = "sqlite", ["connectionString"] = ConnectionString
