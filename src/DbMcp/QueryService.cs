@@ -7,6 +7,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
+using Microsoft.Data.SqlTypes;
 using Npgsql;
 using Oracle.ManagedDataAccess.Client;
 
@@ -290,6 +291,12 @@ internal sealed class QueryService(ConnectionStore store)
             throw new UserFacingException($"{Column(reader, index)} has a CLR user-defined type, " +
                 "such as SQL Server hierarchyid, geometry or geography. Convert it in SQL, for example with ToString() or STAsText().");
         }
+        // ODP.NET reads object types and collections (VARRAY, nested tables) only into classes mapped to them (ORA-50071).
+        catch (InvalidOperationException) when (reader is OracleDataReader && reader.GetDataTypeName(index) is "Object" or "Array")
+        {
+            throw new UserFacingException($"{Column(reader, index)} has an Oracle object or collection type, which dbmcp " +
+                "cannot read. Select its attributes, for example t.column.attribute, or its elements with TABLE(t.column).");
+        }
         try
         {
             return (value, ToJsonValue(value));
@@ -395,6 +402,8 @@ internal sealed class QueryService(ConnectionStore store)
         Guid guid => JsonValue.Create(guid.ToString()),
         // PostgreSQL arrays, and Oracle vectors: arrays of the values above, with null for a NULL element.
         Array array => ToJsonArray(array),
+        // SQL Server 2025 vectors, whose text form SqlClient cannot give under Native AOT.
+        SqlVector<float> vector => vector.IsNull ? null : ToJsonArray(vector.Memory.ToArray()),
         _ => throw new UnsupportedResultTypeException(value.GetType())
     };
 

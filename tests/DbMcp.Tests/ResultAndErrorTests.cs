@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
+using Microsoft.Data.SqlTypes;
 using Npgsql;
 using Xunit;
 
@@ -71,6 +72,15 @@ public sealed class ResultAndErrorTests
             QueryService.ToJsonValue(new[] { new string('x', 131072), new string('y', 131072) }));
         Assert.Contains("256 KiB", exception.Message);
         Assert.Throws<UserFacingException>(() => QueryService.ToJsonValue(new double?[] { 1, double.NaN }));
+    }
+
+    [Fact]
+    public void ToJsonValue_Vectors_AreArraysOfNumbers()
+    {
+        // SQL Server 2025 vector, and Oracle VECTOR, which ODP.NET reads as float[] or double[].
+        Assert.Equal("[1,2.5,-3]", QueryService.ToJsonValue(new SqlVector<float>(new float[] { 1, 2.5f, -3 }))!.ToJsonString());
+        Assert.Equal("[1,2.5,-3]", QueryService.ToJsonValue(new double[] { 1, 2.5, -3 })!.ToJsonString());
+        Assert.Equal("[0.1]", QueryService.ToCsvText(QueryService.ToJsonValue(new float[] { 0.1f })));
     }
 
     [Fact]
