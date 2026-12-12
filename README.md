@@ -24,7 +24,7 @@ or in `.vscode/mcp.json`:
     "dbmcp": {
       "type": "stdio",
       "command": "dnx",
-      "args": ["DbMcp@4.1.3", "--yes"]
+      "args": ["DbMcp@4.2.0", "--yes"]
     }
   }
 }
