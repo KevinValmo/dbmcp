@@ -43,6 +43,7 @@ Things to know when using it:
 - `execute` runs one INSERT, UPDATE, DELETE or MERGE in a transaction and commits only if the user confirms it through MCP elicitation; clients without elicitation cannot write. A declined request may come from the client, not the user: Claude Code's VS Code extension shows the request only with the `claudeCode.newLook` user setting on, and declines it in the classic look; Claude Code in a terminal shows it. It refuses DDL (CREATE, ALTER, DROP, TRUNCATE), `SELECT ... INTO`, procedures, transaction control and administrative commands. Call it only when the user explicitly asks for a change.
 - Parameters are `@name` on SQL Server, PostgreSQL and SQLite and `:name` on Oracle; the keys of `parameters` leave out the prefix.
 - `query` returns CSV by default, as text followed by a JSON object with `rowCount` and `truncated`, and JSON with `"format": "json"`; 100 rows by default, at most 1,000, and `truncated: true` when there are more.
+- Values: numbers stay numbers, dates and timestamps come in ISO 8601, binary data in Base64, PostgreSQL intervals as .NET time spans such as `1.02:03:04.5000000`. PostgreSQL arrays of such values (`text[]`, `int[]`, `uuid[]`...) are JSON arrays with `null` for NULL elements, nested for more dimensions; so are SQL Server 2025 vectors and Oracle FLOAT32, FLOAT64 and INT8 vectors. A CSV cell holds an array as JSON. PostgreSQL types with no JSON form, and arrays of them (pgvector's `vector`, `inet`, ranges, `tsvector`, geometric types, `hstore`), come as one string in the text form psql shows, such as `[1,2.5,-3]` for a vector or `{192.168.1.10}` for an `inet[]`. None of these needs a cast; a value with no .NET equivalent, such as a numeric with more than 28 significant digits or an interval with months, gives an error that says what to convert it to.
 - The SQL filter is not a security boundary: prefer accounts that can only read. SQL Server's `ApplicationIntent=ReadOnly` is a routing hint, not a permission.
 - Connection strings typed in a chat stay in its history: prefer integrated authentication, or let the user save the connection in a terminal with `DbMcp add <name> --provider <provider> --account-privileges <read-only|read-write>`, which asks for the connection string without showing it.
 
@@ -52,6 +53,7 @@ Things to know when using it:
 - [Install](https://github.com/KevinValmo/dbmcp#install): from NuGet with dnx or from the release, and the supported systems
 - [First connection](https://github.com/KevinValmo/dbmcp#first-connection): providers, connection strings and account privileges
 - [MCP tools](https://github.com/KevinValmo/dbmcp#mcp-tools): the seven tools
+- [Query results](https://github.com/KevinValmo/dbmcp#query-results): CSV or JSON, and how arrays, vectors and types with no JSON form come back
 - [Changes to data](https://github.com/KevinValmo/dbmcp#changes-to-data): when execute writes, and what it refuses
 - [Safety and limits](https://github.com/KevinValmo/dbmcp#safety-and-limits): read-only queries, the account's privileges, the limits and where connections are saved
 
